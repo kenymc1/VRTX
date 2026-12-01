@@ -1,4 +1,4 @@
-// CKT - draws the app icon from the same logo code the plugin window uses.
+// VRTX - draws the app icon from the same logo code the plugin window uses.
 // Usage: CktIconRender out.png [size]
 // The result is kept in Resources/icon and used for the standalone app on Mac and Windows.
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -19,7 +19,7 @@ int main (int argc, char** argv)
     {
         juce::Graphics g (logo);
         g.addTransform (juce::AffineTransform::scale (k));
-        drawLogo (g, { 20.0f, 10.0f, 210.0f, 60.0f });
+        drawLogo (g, { 20.0f, 10.0f, 210.0f, 60.0f }, "VRTX");
     }
     int x0 = logo.getWidth(), y0 = logo.getHeight(), x1 = 0, y1 = 0;
     for (int y = 0; y < logo.getHeight(); ++y)
@@ -55,7 +55,7 @@ int main (int argc, char** argv)
         const auto dest = juce::Rectangle<float> (w, box.getHeight() * scale).withCentre (tile.getCentre());
         // drawn straight onto the tile (not pasted as a picture) so the colours stay as bright as in the plugin
         g.addTransform (juce::AffineTransform::translation (-box.getX(), -box.getY()).scaled (scale).translated (dest.getX(), dest.getY()));
-        drawLogo (g, { 20.0f, 10.0f, 210.0f, 60.0f });
+        drawLogo (g, { 20.0f, 10.0f, 210.0f, 60.0f }, "VRTX");
     }
 
     juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));

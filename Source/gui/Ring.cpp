@@ -73,10 +73,16 @@ void SlotTile::paint (juce::Graphics& g)
     g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * depth), 0.8f);
 }
 
-void SlotTile::mouseDown (const juce::MouseEvent&) { dragging = false; }
+void SlotTile::mouseDown (const juce::MouseEvent& e)
+{
+    dragging = false;
+    menuClick = e.mods.isPopupMenu();
+    if (menuClick) showMidiMenu (*this, sid (slot, "amount"));
+}
 
 void SlotTile::mouseDrag (const juce::MouseEvent& e)
 {
+    if (menuClick) return;
     if (! dragging && e.getDistanceFromDragStart() > 5)
         if (auto* dnd = juce::DragAndDropContainer::findParentDragContainerFor (this))
         {
@@ -87,6 +93,7 @@ void SlotTile::mouseDrag (const juce::MouseEvent& e)
 
 void SlotTile::mouseUp (const juce::MouseEvent&)
 {
+    if (menuClick) { menuClick = false; return; }
     if (! dragging && select) select (slot);
     dragging = false;
 }
@@ -107,16 +114,14 @@ BigDial::BigDial (CktAudioProcessor& p) : proc (p), param (p.apvts.getParameter 
     setTooltip (def ("dial").tip + " Double-click to snap it back to 0.");
 }
 
-bool BigDial::editable() const { return proc.getPlain ("mode") < 0.5f; }
-
 void BigDial::setDial (float v)
 {
     param->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
 }
 
-void BigDial::mouseDown (const juce::MouseEvent&)
+void BigDial::mouseDown (const juce::MouseEvent& e)
 {
-    if (! editable()) return;
+    if (e.mods.isPopupMenu()) { dragging = false; showMidiMenu (*this, "dial"); return; }
     dragging = true;
     startValue = param->getValue();
     param->beginChangeGesture();
@@ -132,20 +137,19 @@ void BigDial::mouseUp (const juce::MouseEvent&)
     if (dragging) param->endChangeGesture();
     dragging = false;
 }
-void BigDial::mouseDoubleClick (const juce::MouseEvent&)
+void BigDial::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! editable()) return;
+    if (e.mods.isPopupMenu()) return;
     param->beginChangeGesture(); setDial (0.0f); param->endChangeGesture();
 }
 void BigDial::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    if (! editable()) return;
     param->beginChangeGesture(); setDial (param->getValue() + w.deltaY * 0.15f); param->endChangeGesture();
 }
 
 void BigDial::refresh()
 {
-    const float v = editable() ? param->getValue() : proc.getEngine().macro.load();
+    const float v = param->getValue();
     if (std::abs (v - shown) > 0.001f) { shown = v; repaint(); }
 }
 
@@ -153,7 +157,6 @@ void BigDial::paint (juce::Graphics& g)
 {
     const auto c = getLocalBounds().toFloat().getCentre();
     const auto order = proc.getOrder();
-    const bool tr = ! editable();
     const float a0 = juce::degreesToRadians (kA0), a1 = juce::degreesToRadians (kA1);
     const float ang = a0 + shown * (a1 - a0);
 
@@ -203,19 +206,18 @@ void BigDial::paint (juce::Graphics& g)
     // read-out
     g.setColour (col::dim);
     g.setFont (LnF::inter (LnF::Weight::bold, 8.0f, 0.8f));
-    g.drawText (tr ? "BUILD" : "DIAL", juce::Rectangle<float> (c.x - 40, c.y - 30, 80, 12), juce::Justification::centred);
+    g.drawText ("DIAL", juce::Rectangle<float> (c.x - 40, c.y - 30, 80, 12), juce::Justification::centred);
     g.setColour (col::text);
     g.setFont (LnF::inter (LnF::Weight::extraBold, 24.0f));
     g.drawText (juce::String (juce::roundToInt (shown * 100.0f)) + "%", juce::Rectangle<float> (c.x - 50, c.y - 17, 100, 30), juce::Justification::centred);
-    g.setColour (tr ? col::rose().hi : col::ringBlend (order, shown).brighter (0.3f));
+    g.setColour (col::ringBlend (order, shown).brighter (0.3f));
     g.setFont (LnF::inter (LnF::Weight::medium, 8.0f));
-    g.drawText (tr ? "riding the curve" : shown < 0.005f ? "turn me" : "drag to ride", juce::Rectangle<float> (c.x - 50, c.y + 14, 100, 12), juce::Justification::centred);
+    g.drawText (shown < 0.005f ? "turn me" : "drag to ride", juce::Rectangle<float> (c.x - 50, c.y + 14, 100, 12), juce::Justification::centred);
 }
 
 // ============================================================================ RingPanel
 RingPanel::RingPanel (CktAudioProcessor& p, std::function<void (int)> onSelect)
-    : proc (p), dial (p), style (p.apvts, "ring_style", col::violet(), { "IN TURN", "TOGETHER" }),
-      peak (p.apvts, "trans_peak", col::violet(), "PEAK")
+    : proc (p), dial (p), style (p.apvts, "ring_style", col::violet(), { "IN TURN", "TOGETHER" })
 {
     addAndMakeVisible (dial);
     for (int s = 0; s < kNumSlots; ++s)
@@ -225,8 +227,6 @@ RingPanel::RingPanel (CktAudioProcessor& p, std::function<void (int)> onSelect)
     }
     addAndMakeVisible (style);
     style.gap = 3;
-    peak.titleSize = 7.5f; peak.valueSize = 8.5f; peak.titleH = 11; peak.valueH = 12;
-    addChildComponent (peak);
 }
 
 void RingPanel::resized()
@@ -241,7 +241,6 @@ void RingPanel::resized()
     style.setBounds (12, 30, 64, 34);
     style.buttons[0]->setBounds (0, 0, 64, 15);
     style.buttons[1]->setBounds (0, 18, 64, 15);
-    peak.setBounds (316, 26, 52, 64);
 }
 
 void RingPanel::setSelected (int s)
@@ -255,8 +254,6 @@ void RingPanel::refresh()
     auto& e = proc.getEngine();
     for (int s = 0; s < kNumSlots; ++s) tiles[(size_t) s]->setDepth (e.slotDepth[s].load());
     dial.refresh();
-    const bool tr = proc.getPlain ("mode") > 0.5f;
-    if (peak.isVisible() != tr) { peak.setVisible (tr); repaint(); }
     for (auto& t : tiles) t->repaint();
 }
 
@@ -288,8 +285,7 @@ void RingPanel::paint (juce::Graphics& g)
 
     g.setColour (col::dim);
     g.setFont (LnF::inter (LnF::Weight::regular, 8.0f));
-    const bool tr = proc.getPlain ("mode") > 0.5f;
-    g.drawText (tr ? "The build turns the dial: slots light up on the way to the drop." : "Slots light up and fade in as you turn.",
+    g.drawText ("Slots light up and fade in as you turn.",
                 juce::Rectangle<float> (0, r.getBottom() - 16.0f, r.getWidth(), 12.0f), juce::Justification::centred);
 }
 } // namespace ckt::ui

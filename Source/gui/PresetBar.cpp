@@ -96,8 +96,7 @@ void PresetBar::NameBox::paint (juce::Graphics& g)
         const auto f = LnF::inter (LnF::Weight::bold, 7.5f, 1.0f);
         const float w = juce::GlyphArrangement::getStringWidth (f, tag) + 16.0f;
         auto chip = tr.removeFromRight (w).reduced (0.0f, 5.0f);
-        const bool trans = bar.proc.getPlain ("mode") > 0.5f;
-        const auto& th = trans ? col::violet() : col::ice();
+        const auto& th = col::ice();
         g.setColour (th.deep);
         g.fillRoundedRectangle (chip, 3.0f);
         g.setColour (th.hi);

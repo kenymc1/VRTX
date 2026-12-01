@@ -1,5 +1,5 @@
-// CKT - loads the built CKT.vst3 the way a DAW does and exercises it.
-// Usage: CktHostTest /path/to/CKT.vst3
+// VRTX - loads the built VRTX.vst3 the way a DAW does and exercises it.
+// Usage: CktHostTest /path/to/VRTX.vst3
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <cstdio>
@@ -31,11 +31,34 @@ static bool perform (const juce::String& n)
     return n == "Bypass" || n == "Go" || n == "Stutter" || n == "Half-Time" || n == "Tape Stop" || n == "Reverse";
 }
 
+// The VST3 host wraps VRTX's own saved XML in base64 inside its own XML. These two unwrap and rewrap it,
+// so the tests can edit what VRTX really saved, the way an old set or a learn map would look.
+static std::unique_ptr<juce::XmlElement> pluginXml (const juce::MemoryBlock& hostState)
+{
+    auto head = juce::AudioProcessor::getXmlFromBinary (hostState.getData(), (int) hostState.getSize());
+    auto* comp = head ? head->getChildByName ("IComponent") : nullptr;
+    juce::MemoryBlock mem;
+    if (comp == nullptr || ! mem.fromBase64Encoding (comp->getAllSubText())) return {};
+    return juce::AudioProcessor::getXmlFromBinary (mem.getData(), (int) mem.getSize());
+}
+static juce::MemoryBlock withPluginXml (const juce::MemoryBlock& hostState, const juce::XmlElement& xml)
+{
+    auto head = juce::AudioProcessor::getXmlFromBinary (hostState.getData(), (int) hostState.getSize());
+    juce::MemoryBlock out;
+    auto* comp = head ? head->getChildByName ("IComponent") : nullptr;
+    if (comp == nullptr) return out;
+    juce::MemoryBlock mem; juce::AudioProcessor::copyXmlToBinary (xml, mem);
+    comp->deleteAllTextElements();
+    comp->addTextElement (mem.toBase64Encoding());
+    juce::AudioProcessor::copyXmlToBinary (*head, out);
+    return out;
+}
+
 static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 
 int main (int argc, char** argv)
 {
-    if (argc < 2) { std::printf ("usage: CktHostTest CKT.vst3\n"); return 2; }
+    if (argc < 2) { std::printf ("usage: CktHostTest VRTX.vst3\n"); return 2; }
     juce::ScopedJuceInitialiser_GUI gui;
     juce::AudioPluginFormatManager fm;
     fm.addFormat (new juce::VST3PluginFormat());
@@ -58,11 +81,18 @@ int main (int argc, char** argv)
         auto& params = inst->getParameters();
         if (sr == 44100.0)
         {
-            CHECK (params.size() >= 70, "%d parameters exposed to the host", params.size());
+            CHECK (params.size() >= 50, "%d parameters exposed to the host", params.size());
             int automatable = 0;
             for (auto* p : params) automatable += p->isAutomatable() ? 1 : 0;
             std::printf ("  %d automatable in Live\n", automatable);
-            CHECK (inst->getName() == "CKT", "name is CKT");
+            CHECK (inst->getName() == "VRTX", "name is VRTX");
+            // the first eight land on a controller's eight knobs in Live's device view
+            const char* firstEight[] = { "Dial", "Mix", "Filter Amount", "Echo Amount", "Wash Amount", "Crush Amount", "Phase Amount", "Gate Amount" };
+            bool order = params.size() >= 8;
+            for (int i = 0; i < 8 && order; ++i) order = params[i]->getName (64) == firstEight[i];
+            juce::String got; for (int i = 0; i < std::min (8, params.size()); ++i) got << params[i]->getName (64) << (i < 7 ? ", " : "");
+            CHECK (order, "first eight parameters are the performance knobs (%s)", got.toRawUTF8());
+            CHECK (inst->acceptsMidi(), "takes MIDI in, for the pads and MIDI learn");
         }
 
         for (int block : { 32, 441, 1024 })
@@ -94,49 +124,6 @@ int main (int argc, char** argv)
 
         if (sr == 48000.0)
         {
-            // TRANSITION in a playing host, the way it is used in Ableton: GO is drawn on at the bar
-            // where the build starts (and reaches the plugin a little late), the drop lands one build length later.
-            {
-                struct Head final : juce::AudioPlayHead
-                {
-                    double ppq = 0.0;
-                    juce::Optional<PositionInfo> getPosition() const override
-                    {
-                        PositionInfo i; i.setIsPlaying (true); i.setBpm (120.0); i.setPpqPosition (ppq);
-                        i.setTimeSignature (TimeSignature { 4, 4 }); return i;
-                    }
-                } head;
-                auto find = [&] (const char* n) -> juce::AudioProcessorParameter* { for (auto* p : params) if (p->getName (64) == n) return p; return nullptr; };
-                auto* mode = find ("Mode"); auto* bars = find ("Build Length"); auto* go = find ("Go"); auto* trig = find ("Build Trigger");
-                CHECK (mode && bars && go && trig, "TRANSITION parameters found");
-                if (mode && bars && go && trig)
-                {
-                    for (auto* p : params) p->setValueNotifyingHost (p->getDefaultValue());   // undo the random automation above
-                    inst->setPlayHead (&head);
-                    inst->prepareToPlay (sr, 512);
-                    mode->setValueNotifyingHost (1.0f); bars->setValueNotifyingHost (0.0f); trig->setValueNotifyingHost (0.0f);
-                    juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
-                    const double start = 4.0 + 300.0 / sr * 2.0;   // GO drawn on bar 2, arriving 300 samples late
-                    head.ppq = start;
-                    int firstSound = -1; bool ok = true;
-                    for (int k = 0; k < (int) (sr * 3.0) / 512; ++k)
-                    {
-                        go->setValueNotifyingHost (k < 2 ? 1.0f : 0.0f);   // a short automation pulse
-                        buf.clear();
-                        inst->processBlock (buf, midi);
-                        ok = ok && finite (buf);
-                        for (int i = 0; i < 512 && firstSound < 0; ++i) if (std::abs (buf.getSample (0, i)) > 1.0e-4f) firstSound = k * 512 + i;
-                        head.ppq += 512.0 / sr * 2.0;
-                    }
-                    const double expected = (8.0 - start) * sr / 2.0;   // bar 3
-                    CHECK (ok && firstSound >= 0 && std::abs (firstSound - expected) < 0.01 * sr,
-                           "GO drawn on bar 2 drops with an impact on bar 3 (at %.3f s, expected %.3f s)", firstSound / sr, expected / sr);
-                    CHECK (go->getValue() < 0.5f, "the plugin never moves GO itself, so it doesn't fight Ableton's automation");
-                    inst->setPlayHead (nullptr);
-                    mode->setValueNotifyingHost (0.0f);
-                }
-            }
-
             // state round trip (what Live saves in a set or preset)
             // Set everything to an odd value, let the change reach the plugin, then save.
             // Switches and choices snap to their nearest step inside the plugin, so the
@@ -163,6 +150,105 @@ int main (int argc, char** argv)
                 if (! perform (params[i]->getName (64))) maxDiff = std::max (maxDiff, d);
             }
             CHECK (maxDiff < 1.0e-3f && changedFromDefault > 40, "save and reload restores every parameter (max diff %g, %d params checked, %zu bytes)", maxDiff, changedFromDefault, state.getSize());
+
+            // a Live set saved with CKT (which still had TRANSITION) loads: its old settings are skipped, the rest come back
+            {
+                auto xml = pluginXml (state);
+                CHECK (xml != nullptr && xml->hasTagName ("CKT"), "saved state reads back as VRTX's own XML (%s)", xml ? xml->getTagName().toRawUTF8() : "none");
+                if (xml != nullptr)
+                {
+                    for (auto* old : { "mode", "trans_go", "trans_bars", "riser_on", "impact_type" })
+                    {
+                        auto* e = xml->createNewChildElement ("PARAM");
+                        e->setAttribute ("id", old); e->setAttribute ("value", 1.0);
+                    }
+                    auto oldState = withPluginXml (state, *xml);
+                    for (auto* p : params) if (p->isAutomatable()) p->setValueNotifyingHost ((p->isBoolean() || p->getNumSteps() == 2) ? 0.0f : 0.5f);
+                    pump (200);
+                    inst->setStateInformation (oldState.getData(), (int) oldState.getSize());
+                    pump (200);
+                    float d = 0;
+                    for (int i = 0; i < params.size(); ++i)
+                        if (! perform (params[i]->getName (64)))
+                        {
+                            const float di = std::abs (params[i]->getValue() - saved[(size_t) i]);
+                            if (di > 1.0e-3f) std::printf ("    differs: %s (%g vs %g)\n", params[i]->getName (64).toRawUTF8(), params[i]->getValue(), saved[(size_t) i]);
+                            d = std::max (d, di);
+                        }
+                    CHECK (d < 1.0e-3f, "a set saved with the old TRANSITION settings still loads every VRTX setting (max diff %g)", d);
+                }
+            }
+
+            // MIDI: pads from notes C1 to D#1, a learned CC moves its knob, and the learn map is saved with the set
+            {
+                auto find = [&] (const juce::String& n) -> juce::AudioProcessorParameter*
+                { for (auto* p : params) if (p->getName (64) == n) return p; return nullptr; };
+                auto run = [&] (juce::MidiBuffer m)
+                {
+                    juce::AudioBuffer<float> b (2, 512); b.clear();
+                    inst->processBlock (b, m);
+                    pump (50);
+                };
+                inst->setPlayConfigDetails (2, 2, sr, 512);
+                inst->prepareToPlay (sr, 512);
+                auto* stutter = find ("Stutter"); auto* latch = find ("Latch"); auto* echo = find ("Echo Amount");
+                CHECK (stutter && latch && echo, "pad, latch and echo parameters found");
+                if (stutter && latch && echo)
+                {
+                    latch->setValueNotifyingHost (0.0f); pump (50);
+                    juce::MidiBuffer on;  on.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
+                    juce::MidiBuffer off; off.addEvent (juce::MidiMessage::noteOff (1, 36), 0);
+                    run (on);  const float held = stutter->getValue();
+                    run (off); const float released = stutter->getValue();
+                    CHECK (held > 0.5f && released < 0.5f, "note C1 holds STUTTER while the key is down (%g then %g)", held, released);
+                    auto* rev = find ("Reverse");
+                    juce::MidiBuffer revOn; revOn.addEvent (juce::MidiMessage::noteOn (3, 39, (juce::uint8) 90), 0);
+                    juce::MidiBuffer revOff; revOff.addEvent (juce::MidiMessage::noteOff (3, 39), 0);
+                    run (revOn); const float r1 = rev ? rev->getValue() : 0.0f; run (revOff);
+                    CHECK (r1 > 0.5f, "note D#1 on any channel plays REVERSE");
+                    latch->setValueNotifyingHost (1.0f); pump (50);
+                    run (on); run (off); const float latched = stutter->getValue();
+                    run (on); run (off); const float unlatched = stutter->getValue();
+                    CHECK (latched > 0.5f && unlatched < 0.5f, "with LATCH on, C1 turns STUTTER on, then off (%g then %g)", latched, unlatched);
+                    latch->setValueNotifyingHost (0.0f); pump (50);
+
+                    // a set saved with CC 21 on channel 1 mapped to Echo Amount
+                    juce::MemoryBlock st; inst->getStateInformation (st);
+                    auto xml = pluginXml (st);
+                    auto* map = xml->getChildByName ("MIDIMAP");
+                    if (map == nullptr) map = xml->createNewChildElement ("MIDIMAP");
+                    auto* cc = map->createNewChildElement ("CC");
+                    cc->setAttribute ("channel", 1); cc->setAttribute ("cc", 21); cc->setAttribute ("param", "echo_amount");
+                    auto withMap = withPluginXml (st, *xml);
+                    inst->setStateInformation (withMap.getData(), (int) withMap.getSize());
+                    pump (100);
+                    juce::MidiBuffer low;  low.addEvent (juce::MidiMessage::controllerEvent (1, 21, 0), 0);
+                    juce::MidiBuffer high; high.addEvent (juce::MidiMessage::controllerEvent (1, 21, 127), 0);
+                    juce::MidiBuffer mid;  mid.addEvent (juce::MidiMessage::controllerEvent (1, 21, 64), 0);
+                    run (low); const float e0 = echo->getValue();
+                    run (high); const float e1 = echo->getValue();
+                    run (mid); const float e2 = echo->getValue();
+                    CHECK (e0 < 0.01f && e1 > 0.99f && std::abs (e2 - 64.0f / 127.0f) < 0.01f, "a learned CC 21 moves Echo Amount (%g, %g, %g)", e0, e1, e2);
+                    juce::MidiBuffer other; other.addEvent (juce::MidiMessage::controllerEvent (2, 21, 0), 0);
+                    run (other);
+                    CHECK (echo->getValue() > 0.4f, "the same CC on another channel leaves it alone");
+
+                    juce::MemoryBlock again; inst->getStateInformation (again);
+                    auto x2 = pluginXml (again);
+                    auto* m2 = x2 ? x2->getChildByName ("MIDIMAP") : nullptr;
+                    auto* c2 = m2 ? m2->getChildByName ("CC") : nullptr;
+                    CHECK (c2 && c2->getIntAttribute ("cc") == 21 && c2->getIntAttribute ("channel") == 1 && c2->getStringAttribute ("param") == "echo_amount",
+                           "the MIDI learn map is saved with the set");
+
+                    // a set with no map (or from CKT) starts with nothing learned
+                    inst->setStateInformation (state.getData(), (int) state.getSize());
+                    pump (100);
+                    const float before = echo->getValue();
+                    run (low);
+                    CHECK (std::abs (echo->getValue() - before) < 1.0e-4f, "a set with no MIDI map leaves the CC unmapped");
+                }
+                inst->releaseResources();
+            }
 
             // editor opens and closes
             std::unique_ptr<juce::AudioProcessorEditor> ed (inst->createEditorIfNeeded());

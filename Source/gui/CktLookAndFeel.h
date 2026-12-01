@@ -63,7 +63,7 @@ void drawPanel (juce::Graphics&, juce::Rectangle<float> r, const Theme* tint = n
 /** A soft glow around a rounded rectangle. */
 void drawGlow (juce::Graphics&, juce::Rectangle<float> r, juce::Colour c, float radius, float spread, float strength = 1.0f);
 /** The CKT logo: the name in heavy italic, violet to rose, with a swoosh arrow. Drawn in a 210 x 60 box. */
-void drawLogo (juce::Graphics&, juce::Rectangle<float> r);
+void drawLogo (juce::Graphics&, juce::Rectangle<float> r, const juce::String& word);
 /** The McEastlandAudio name (McEastland bold, Audio light, one word) with level bars on each side, centred on cx, in CKT's violet. */
 void drawCompanyLogo (juce::Graphics&, float cx, float cy, float height);
 } // namespace ckt::ui

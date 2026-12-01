@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(CKT VERSION 0.1.0 LANGUAGES C CXX)
+project(CKT VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,17 +33,17 @@ if(CKT_BUILD_PLUGIN)
         list(APPEND CKT_FORMATS AU)
     endif()
 
-    juce_add_plugin(CKT
-        PRODUCT_NAME "CKT"
+    juce_add_plugin(VRTX
+        PRODUCT_NAME "VRTX"
         COMPANY_NAME "McEastlandAudio"
         BUNDLE_ID com.mceastlandmedia.ckt
-        ICON_BIG Resources/icon/ckt-icon-1024.png
-        ICON_SMALL Resources/icon/ckt-icon-256.png
+        ICON_BIG Resources/icon/vrtx-icon-1024.png
+        ICON_SMALL Resources/icon/vrtx-icon-256.png
         PLUGIN_MANUFACTURER_CODE McEm
         PLUGIN_CODE Ckt1
         FORMATS ${CKT_FORMATS}
         IS_SYNTH FALSE
-        NEEDS_MIDI_INPUT FALSE
+        NEEDS_MIDI_INPUT TRUE
         NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE
         EDITOR_WANTS_KEYBOARD_FOCUS FALSE
@@ -51,7 +51,7 @@ if(CKT_BUILD_PLUGIN)
         AU_MAIN_TYPE kAudioUnitType_Effect
         COPY_PLUGIN_AFTER_BUILD FALSE)
 
-    # Inter typeface (SIL Open Font License, see Resources/fonts/OFL.txt), embedded so CKT looks the same on every computer.
+    # Inter typeface (SIL Open Font License, see Resources/fonts/OFL.txt), embedded so VRTX looks the same on every computer.
     juce_add_binary_data(CktFonts SOURCES
         Resources/fonts/Inter-Regular.otf
         Resources/fonts/Inter-Medium.otf
@@ -60,7 +60,7 @@ if(CKT_BUILD_PLUGIN)
         Resources/fonts/InterDisplay-Black.otf
         Resources/fonts/Inter-Light.otf)
 
-    target_sources(CKT PRIVATE
+    target_sources(VRTX PRIVATE
         ${CKT_DSP_SOURCES}
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
@@ -71,15 +71,15 @@ if(CKT_BUILD_PLUGIN)
         Source/gui/Panels.cpp
         Source/gui/PresetBar.cpp)
 
-    target_include_directories(CKT PRIVATE Source)
+    target_include_directories(VRTX PRIVATE Source)
 
-    target_compile_definitions(CKT PUBLIC
+    target_compile_definitions(VRTX PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0)
 
-    target_link_libraries(CKT
+    target_link_libraries(VRTX
         PRIVATE
             CktFonts
             juce::juce_audio_utils
@@ -115,7 +115,7 @@ if(CKT_BUILD_TESTS)
         target_compile_definitions(CktIconRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
         target_link_libraries(CktIconRender PRIVATE CktFonts juce::juce_gui_basics juce::juce_recommended_config_flags)
 
-        # Opens CKT in a window with a drum loop playing, to look at the screen without a DAW.
+        # Opens VRTX in a window with a drum loop playing, to look at the screen without a DAW.
         juce_add_console_app(CktUiPreview PRODUCT_NAME "CktUiPreview")
         target_sources(CktUiPreview PRIVATE Tests/UiPreview.cpp)
         target_compile_definitions(CktUiPreview PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)

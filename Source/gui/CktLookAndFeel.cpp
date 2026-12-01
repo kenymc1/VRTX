@@ -195,12 +195,12 @@ void CktLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, i
     juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths (s, 280.0f);
     tl.draw (g, r.reduced (10.0f, 7.0f));
 }
-void drawLogo (juce::Graphics& g, juce::Rectangle<float> r)
+void drawLogo (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& word)
 {
-    // "CKT" in heavy italic, violet to rose, with a swoosh arrow running under it
+    // the plugin name in heavy italic, violet to rose, with a swoosh arrow running under it
     juce::GlyphArrangement ga;
     const auto f = CktLookAndFeel::inter (CktLookAndFeel::Weight::displayBlack, 44.0f, 1.0f);
-    ga.addLineOfText (f, "CKT", 0.0f, 0.0f);
+    ga.addLineOfText (f, word, 0.0f, 0.0f);
     juce::Path text;
     ga.createPath (text);
     const auto b = text.getBounds();

@@ -1,4 +1,4 @@
-// CKT - DSP tests. Run: ./CktDspTests  (exit code 0 = all passed)
+// VRTX - DSP tests. Run: ./CktDspTests  (exit code 0 = all passed)
 #include "dsp/Engine.h"
 #include <cstdio>
 #include <random>
@@ -112,7 +112,6 @@ int main()
             Run run; run.sr = sr; run.block = block;
             const auto in = makeLoop (sr, block == 1 ? 0.5 : 3.0);
             EngineParams p;
-            p.riserOn = true;          // risers at dial 0 are silent
             const auto out = render (e, in, p, run);
             CHECK (maxDiff (in, out) == 0.0f, "dial at 0 is bit-exact dry at %.0f Hz, %d-sample blocks", sr, block);
         }
@@ -185,7 +184,6 @@ int main()
             p.crushType = k % 3; p.crushBits = 2.0f; p.crushRate = 40.0f;
             p.phaseType = k % 3; p.phaseFeedback = 0.9f; p.phaseRate = k % 6; p.phaseDepth = 1.0f;
             p.gateRate = k % 5; p.gateShape = u (rng); p.gateDuty = 0.1f + 0.8f * u (rng);
-            p.riserOn = true; p.riserNoise = p.riserUp = p.riserDown = p.riserCymbal = true; p.riserLevelDb = 6.0f;
             p.duck = u (rng); p.tails = k % 3 != 0;
             p.inGainDb = 12.0f;
             Run run; run.block = 1 + (int) (u (rng) * 900); run.t.bpm = 40.0 + 220.0 * u (rng);
@@ -197,101 +195,10 @@ int main()
     }
     {
         // the same settings give the same sound at any block size
-        EngineParams p; p.dial = 0.8f; p.riserOn = true;
+        EngineParams p; p.dial = 0.8f;
         Run a; a.block = 37; Run b; b.block = 1024;
         const auto x = render (e, loop, p, a), y = render (e, loop, p, b);
         CHECK (maxDiff (x, y) < 1.0e-5f, "37- and 1024-sample blocks sound the same (max difference %g)", maxDiff (x, y));
-    }
-
-    std::printf ("TRANSITION builds to the drop on the bar\n");
-    {
-        juce::AudioBuffer<float> silence (2, 48000 * 6); silence.clear();
-        EngineParams p; p.mode = 1; p.transBars = 0; p.transTrigger = 0;   // 1 bar = 2 s at 120 bpm
-        p.impactOn = true;
-        Run run; run.block = 128; run.t.ppq = 0.5;                      // pressed half a beat in: waits for bar 2 (ppq 4)
-        int armedBlocks = 0, dropAtSample = -1; float macroAtHalf = -1.0f; int buildingAt = -1;
-        const int dropBefore = e.dropCount.load();
-        auto out = render (e, silence, p, run, [&] (EngineParams& pp, int pos, Transport& t)
-        {
-            pp.transGo = true;   // left on, the way an automation lane might be
-            if (e.buildState.load() == (int) Engine::Build::armed) ++armedBlocks;
-            if (buildingAt < 0 && e.buildState.load() == (int) Engine::Build::building) buildingAt = pos;
-            if (macroAtHalf < 0 && t.ppq >= 6.0) macroAtHalf = e.macro.load();
-            if (dropAtSample < 0 && e.dropCount.load() > dropBefore) dropAtSample = pos;
-        });
-        const double drop = (8.0 - 0.5) * 24000.0;   // ppq 8 is 7.5 beats in, 24000 samples per beat
-        CHECK (armedBlocks > 0 && std::abs (buildingAt - (4.0 - 0.5) * 24000.0) <= 256, "GO waits for the next bar (build began at sample %d)", buildingAt);
-        CHECK (dropAtSample >= 0 && std::abs (dropAtSample - drop) <= 256, "drop lands on the bar after one bar (sample %d, expected %.0f)", dropAtSample, drop);
-        CHECK (macroAtHalf > 0.1f && macroAtHalf < 0.4f, "exponential build is at %.2f halfway (curve says %.2f)", macroAtHalf, buildCurve (1, 0.5f));
-        const int d0 = (int) drop;
-        CHECK (rms (out, 0, d0 - 10) == 0.0f && rms (out, d0, d0 + 4800) > 0.02f, "impact plays on the drop and nothing before it (risers off)");
-        CHECK (e.dropCount.load() - dropBefore == 1, "GO left on gives one build and one drop, not a new build every bar (%d drops)", e.dropCount.load() - dropBefore);
-        CHECK (out.getMagnitude (0, d0, 48000) < 1.2f && out.getMagnitude (0, d0, 48000) > 0.2f, "impact peak %.2f", out.getMagnitude (0, d0, 48000));
-        CHECK (e.macro.load() < 0.01f, "dial snaps back after the drop");
-    }
-    {
-        // GO is a trigger: switching it off does nothing, switching it on again during the build stops it
-        juce::AudioBuffer<float> silence (2, 48000 * 6); silence.clear();
-        EngineParams p; p.mode = 1; p.transBars = 0; p.impactOn = true;
-        int before = e.dropCount.load();
-        auto out = render (e, silence, p, Run(), [&] (EngineParams& pp, int pos, Transport&) { pp.transGo = pos < 512 * 2; });
-        CHECK (e.dropCount.load() - before == 1, "a short GO pulse is enough: the build still drops (%d drop)", e.dropCount.load() - before);
-        before = e.dropCount.load();
-        out = render (e, silence, p, Run(), [&] (EngineParams& pp, int pos, Transport&) { pp.transGo = pos < 24000 || pos >= 72000; });
-        CHECK (e.dropCount.load() == before && rms (out) == 0.0f, "switching GO on again mid-build stops it: no drop");
-    }
-    {
-        // drawn on the bar line, automation reaches the plugin a block late: the build still starts on that bar
-        juce::AudioBuffer<float> silence (2, 48000 * 4); silence.clear();
-        EngineParams p; p.mode = 1; p.transBars = 0; p.impactOn = true;
-        Run run; run.block = 256; run.t.ppq = 4.0 + 600.0 / 24000.0;   // 600 samples after bar 2
-        int buildingAt = -1, dropAt = -1; const int before = e.dropCount.load();
-        render (e, silence, p, run, [&] (EngineParams& pp, int pos, Transport&)
-        {
-            pp.transGo = pos < 256 * 3;
-            if (buildingAt < 0 && e.buildState.load() == (int) Engine::Build::building) buildingAt = pos;
-            if (dropAt < 0 && e.dropCount.load() > before) dropAt = pos;
-        });
-        const double drop = 4.0 * 24000.0 - 600.0;   // bar 3 (ppq 8)
-        CHECK (buildingAt >= 0 && buildingAt <= 256 && dropAt >= 0 && std::abs (dropAt - drop) <= 256,
-               "GO a hair after the bar line builds from that bar and drops one bar later (build at %d, drop at %d, expected %.0f)", buildingAt, dropAt, drop);
-    }
-    {
-        // the song jumps (Ableton loops back, or you click somewhere else): the build in progress stops
-        juce::AudioBuffer<float> silence (2, 48000 * 6); silence.clear();
-        EngineParams p; p.mode = 1; p.transBars = 0; p.impactOn = true;
-        const int before = e.dropCount.load();
-        Run run; run.t.ppq = 4.0;   // build from bar 2 to bar 3, the song jumps back halfway
-        render (e, silence, p, run, [&] (EngineParams& pp, int pos, Transport& t) { pp.transGo = pos < 512; if (pos >= 48000) t.ppq -= 3.0; });
-        CHECK (e.dropCount.load() == before, "a jump in the song during a build stops it: no drop in the wrong place");
-    }
-    {
-        // loop: drops every N bars, on the bar
-        juce::AudioBuffer<float> silence (2, 48000 * 9); silence.clear();
-        EngineParams p; p.mode = 1; p.transBars = 1; p.transTrigger = 1;   // 2 bars = 4 s
-        const int before = e.dropCount.load();
-        render (e, silence, p, Run());
-        CHECK (e.dropCount.load() - before == 2, "LOOP drops every 2 bars (%d drops in 9 s)", e.dropCount.load() - before);
-    }
-    {
-        // risers rise with the build
-        juce::AudioBuffer<float> silence (2, 48000 * 4); silence.clear();
-        EngineParams p; p.mode = 1; p.transBars = 1; p.transTrigger = 1; p.transCurve = 0; p.riserOn = true; p.impactOn = false;
-        const auto out = render (e, silence, p, Run());
-        const float early = rms (out, 12000, 36000), late = rms (out, 168000, 190000);
-        CHECK (late > early * 4.0f && late > 0.01f, "risers are louder near the drop (%.4f) than at the start (%.4f)", late, early);
-        p.mode = 0; p.dial = 0.0f;
-        CHECK (rms (render (e, silence, p, Run())) == 0.0f, "FX mode: risers silent with the dial down");
-        p.dial = 0.9f;
-        CHECK (rms (render (e, silence, p, Run())) > 0.01f, "FX mode: risers follow the dial up");
-        for (int k = 0; k < 4; ++k)
-        {
-            EngineParams q; q.dial = 1.0f; q.riserOn = true; q.riserNoise = k == 0; q.riserUp = k == 1; q.riserDown = k == 2; q.riserCymbal = k == 3;
-            const auto o = render (e, silence, q, Run());
-            const float db = gainToDb (rms (o, 24000));
-            static const char* nm[] = { "noise sweep", "up-lifter", "down-lifter", "reverse cymbal" };
-            CHECK (db > -30.0f && db < -3.0f, "%s at the top of the rise: %.1f dB RMS at the default level", nm[k], db);
-        }
     }
 
     std::printf ("PERFORM pads\n");

@@ -1,5 +1,5 @@
 #pragma once
-// CKT - small DSP building blocks shared by every effect.
+// VRTX - small DSP building blocks shared by every effect.
 #include <cmath>
 #include <algorithm>
 #include <array>

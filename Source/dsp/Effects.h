@@ -1,5 +1,5 @@
 #pragma once
-// CKT - the six effects in the ring. Each one takes a depth d (0..1) every sample and passes the sound
+// VRTX - the six effects in the ring. Each one takes a depth d (0..1) every sample and passes the sound
 // through untouched when d is exactly 0.
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "Common.h"

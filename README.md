@@ -1,29 +1,32 @@
-# CKT
+# VRTX
 
-A two-in-one effect plugin by McEastlandAudio, in the same family as HITT.
+A performance multi-FX plugin by McEastlandAudio, in the same family as HITT, TOXN and LUMN. VRTX was called CKT before version 0.2.0.
 
-- **FX mode:** a performance multi-FX. Turn the big dial and six effects come in around the ring: FILTER, ECHO, WASH, CRUSH, PHASE and GATE. Drag a slot onto another to change the order, click it to edit it.
-- **TRANSITION mode:** a build to the drop. The build turns the dial for you over 1, 2, 4 or 8 bars, plays the built-in risers (noise sweep, up-lifter, down-lifter, reverse cymbal) and hits an impact on the drop, all in time with your track.
+![VRTX](docs/screenshots/vrtx.png)
+
+- **The FX ring:** turn the big dial and six effects come in around the ring: FILTER, ECHO, WASH, CRUSH, PHASE and GATE. Click a slot to edit it on the left, drag a slot onto another to change the order.
 - **PERFORM pads:** STUTTER, HALF-TIME, TAPE STOP and REVERSE, held or latched, landing on the beat.
+- **MASTER:** MIX, LO CUT, HI CUT, DUCK and TAILS for everything after the ring.
 
 Colours follow the effect: FILTER and PHASE glow cyan, ECHO and WASH violet, CRUSH, GATE and the pads rose.
 
 VST3 and standalone on Mac and Windows, Audio Unit on Mac. Every control can be automated.
 
-## A build in Ableton Live
+## Play it from a controller
 
-1. Put CKT on the track, group or master and switch it to **TRANSITION**.
-2. Pick the risers in the RISER panel and the build **LENGTH**, say 4 bars.
-3. Show CKT's automation, choose **Go**, and draw it on at the bar where the build should start. A short blip is enough.
-4. Press play. CKT builds the effects and risers so everything lands on the drop 4 bars later, then snaps back.
+- **Eight knobs ready to go:** the first eight parameters are DIAL, MIX and the six slot amounts (Filter, Echo, Wash, Crush, Phase, Gate Amount). A controller that follows the selected device in Live, like a keyboard's eight knobs, lands on those first.
+- **MIDI learn:** right-click (Ctrl-click on a Mac trackpad) any knob, switch, chip, pad, ring slot or the big dial, choose **MIDI Learn**, then move a knob, fader or button on your controller. **Forget MIDI** in the same menu clears it. What you learn is saved with your Live set.
+- **Pads from keys:** notes C1, C#1, D1 and D#1 (36 to 39) play STUTTER, HALF-TIME, TAPE STOP and REVERSE on any MIDI channel. Held keys hold the pad; with LATCH on, a key turns it on and the next press turns it off.
 
-GO is a trigger: switching it on starts a build at that bar, and switching it on again during a build stops it. Switching it off does nothing, so the length of the blip doesn't matter. You can also click GO live; the build starts at the next bar. CKT never moves GO itself, so it won't fight your automation. If the song jumps (a loop, or you click somewhere else), a build in progress stops.
+MIDI learn and the pad notes work in the VST3 and the standalone app. The Audio Unit stays a plain effect, so in Logic use Logic's own controller assignments.
 
-**LOOP** instead of PRESS GO repeats the build every build length while the track plays.
+## Coming from CKT
+
+VRTX keeps CKT's plugin IDs, so Live sets made with CKT open with VRTX in its place. The FX settings come back as they were. CKT's old TRANSITION mode (the build, risers and impact) is gone: it's becoming its own plugin, and sets that used it lose that part. Presets you saved in CKT are copied over the first time VRTX opens. After installing, rescan plugins in Live: the browser then lists VRTX instead of CKT.
 
 ## Presets, snapshots, undo
 
-16 factory presets (8 FX, 8 TRANSITION), your own with SAVE, **ROLL** for a fresh idea, four snapshots A to D, and UNDO and REDO. The pads and GO are played live, so presets, snapshots and undo leave them alone.
+8 factory presets, your own with SAVE, **ROLL** for a fresh idea, four snapshots A to D, and UNDO and REDO. The pads are played live, so presets, snapshots and undo leave them alone.
 
 ## Building
 
@@ -36,8 +39,8 @@ cmake --build build --config Release
 
 Tests:
 
-- `CktDspTests`: the sound engine (every effect is untouched at zero, builds drop on the bar, pads stay in time, stability at extreme settings).
-- `CktHostTest path/to/CKT.vst3`: loads the VST3 the way a DAW does, automates it, saves and reloads it, and runs a build from GO automation.
-- `CktUiPreview path/to/CKT.vst3 [seconds] [width] ["Param=0..1" ...]`: opens the screen with a drum loop playing.
+- `CktDspTests`: the sound engine (every effect is untouched at zero, pads stay in time, stability at extreme settings).
+- `CktHostTest path/to/VRTX.vst3`: loads the VST3 the way a DAW does, automates it, saves and reloads it, and loads a set saved with CKT.
+- `CktUiPreview path/to/VRTX.vst3 [seconds] [width] ["Param=0..1" ...]`: opens the screen with a drum loop playing.
 
 Installers are built on GitHub Actions: every push runs the Linux build and tests; press **Run workflow** on the Actions tab for the Mac .pkg and Windows .exe. See INSTALL.md for installing.

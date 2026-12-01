@@ -7,7 +7,7 @@
 #include "gui/Panels.h"
 #include "gui/PresetBar.h"
 
-/** CKT's window. Everything sits on a 1000 x 700 board that scales with the window. */
+/** VRTX's window. Everything sits on a 1000 x 700 board that scales with the window. */
 class CktAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                       public juce::DragAndDropContainer,
                                       private juce::Timer
@@ -37,19 +37,18 @@ private:
     CktAudioProcessor& proc;
     ckt::ui::CktLookAndFeel lnf;
     Board board { *this };
-    ckt::ui::ChoiceChips mode;
     ckt::ui::Knob input, output;
     ckt::ui::PresetBar presetBar;
     ckt::ui::TopDisplay display;
-    ckt::ui::RiserPanel riser;
     ckt::ui::RingPanel ring;
     ckt::ui::MasterPanel master;
     ckt::ui::SlotEditor slotEditor;
     ckt::ui::PerformPanel perform;
 
     int selected = -1;
+    int seenLearn = 0;
+    juce::uint32 learnedUntil = 0;
     juce::String info, tempoText, tempoSub;
-    bool lastTransition = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CktAudioProcessorEditor)
 };

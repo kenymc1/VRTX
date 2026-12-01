@@ -1,4 +1,4 @@
-# Builds CKT on this PC and installs it. Started by "Install CKT (Windows).bat".
+# Builds VRTX on this PC and installs it. Started by "Install VRTX (Windows).bat".
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
@@ -31,28 +31,31 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Fail "git is needed to download JUCE. Install Git from https://git-scm.com/download/win, then run this again."
 }
 
-Step "Building CKT (this takes about 5 to 15 minutes the first time)"
+Step "Building VRTX (this takes about 5 to 15 minutes the first time)"
 & $cmake -S . -B build-win -A x64 -DCKT_BUILD_TESTS=OFF
 if ($LASTEXITCODE -ne 0) { Fail "the build setup failed (see the messages above)." }
 & $cmake --build build-win --config Release --parallel
 if ($LASTEXITCODE -ne 0) { Fail "the build failed (see the messages above)." }
 
-$art = Join-Path $root "build-win\CKT_artefacts\Release"
+$art = Join-Path $root "build-win\VRTX_artefacts\Release"
 Step "Installing"
 $vst3Dir = Join-Path ${env:CommonProgramFiles} "VST3"
-$appDir  = Join-Path $env:ProgramFiles "McEastlandAudio\CKT"
+$appDir  = Join-Path $env:ProgramFiles "McEastlandAudio\VRTX"
 New-Item -ItemType Directory -Force -Path $vst3Dir, $appDir | Out-Null
+Remove-Item -Recurse -Force (Join-Path $vst3Dir "VRTX.vst3") -ErrorAction SilentlyContinue
+# VRTX used to be called CKT: remove the old copy so Ableton doesn't list the same plugin twice
 Remove-Item -Recurse -Force (Join-Path $vst3Dir "CKT.vst3") -ErrorAction SilentlyContinue
-Copy-Item -Recurse (Join-Path $art "VST3\CKT.vst3") $vst3Dir
-Copy-Item -Force (Join-Path $art "Standalone\CKT.exe") $appDir
+Remove-Item -Recurse -Force (Join-Path $env:ProgramFiles "McEastlandAudio\CKT") -ErrorAction SilentlyContinue
+Copy-Item -Recurse (Join-Path $art "VST3\VRTX.vst3") $vst3Dir
+Copy-Item -Force (Join-Path $art "Standalone\VRTX.exe") $appDir
 
 Write-Host @"
 
-CKT is installed:
-  VST3: $vst3Dir\CKT.vst3
-  App:  $appDir\CKT.exe
+VRTX is installed:
+  VST3: $vst3Dir\VRTX.vst3
+  App:  $appDir\VRTX.exe
 
 In Ableton Live: Options > Preferences > Plug-Ins > turn on "Use VST3 Plug-in System Folders", then click Rescan.
-CKT appears under Plug-Ins > VST3 > McEastlandAudio.
+VRTX appears under Plug-Ins > VST3 > McEastlandAudio.
 "@ -ForegroundColor Green
 Read-Host "`nPress Enter to close"

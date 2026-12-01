@@ -26,74 +26,6 @@ static juce::String choiceText (const std::string& id, float v)
 
 static juce::String pct (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
 
-// ============================================================================ RISER
-RiserPanel::RiserPanel (CktAudioProcessor& p)
-    : proc (p),
-      power (p.apvts, "riser_on", col::violet(), "ON"),
-      noise (p.apvts, "riser_noise", col::violet(), "NOISE SWEEP"),
-      up (p.apvts, "riser_up", col::violet(), "UP-LIFTER"),
-      down (p.apvts, "riser_down", col::violet(), "DOWN-LIFTER"),
-      cymbal (p.apvts, "riser_cymbal", col::violet(), "REV CYMBAL"),
-      impact (p.apvts, "impact_on", col::rose(), "IMPACT"),
-      impactType (p.apvts, "impact_type", col::rose()),
-      level (p.apvts, "riser_level", col::violet(), "LEVEL"),
-      tone (p.apvts, "riser_tone", col::violet(), "TONE"),
-      width (p.apvts, "riser_width", col::violet(), "WIDTH"),
-      tail (p.apvts, "riser_tail", col::violet(), "TAIL")
-{
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &power, &noise, &up, &down, &cymbal, &impact, &impactType, &level, &tone, &width, &tail })
-        addAndMakeVisible (c);
-    level.format = [] (float v) { return v <= -35.9f ? juce::String ("-inf") : juce::String (v, 1) + " dB"; };
-    tone.format  = [] (float v) { return v < 34.0f ? juce::String ("Dark") : v < 67.0f ? juce::String ("Warm") : juce::String ("Bright"); };
-    width.format = pct;
-    tail.format  = [] (float v) { const char* t[] = { "Off", "1/4 bar", "1/2 bar", "1 bar" }; return juce::String (t[juce::jlimit (0, 3, (int) std::lround (v))]); };
-    for (auto* k : { &level, &tone, &width, &tail }) { k->titleSize = 8.5f; k->valueSize = 10.0f; }
-    shownOn = proc.getPlain ("riser_on") < 0.5f;   // so the first refresh sets the look
-    refresh();
-}
-
-void RiserPanel::resized()
-{
-    power.setBounds (232, 8, 40, 18);
-    noise.setBounds (14, 70, 124, 27);
-    up.setBounds (146, 70, 124, 27);
-    down.setBounds (14, 102, 124, 27);
-    cymbal.setBounds (146, 102, 124, 27);
-    impact.setBounds (14, 138, 124, 26);
-    impactType.setBounds (146, 138, 124, 26);
-    const int cx[] = { 36, 102, 168, 234 };
-    Knob* k[] = { &level, &tone, &width, &tail };
-    for (int i = 0; i < 4; ++i) k[i]->setBounds (cx[i] - 31, 172, 62, 78);
-}
-
-void RiserPanel::refresh()
-{
-    const bool on = proc.getPlain ("riser_on") > 0.5f;
-    if (on != shownOn)
-    {
-        shownOn = on;
-        for (juce::Component* c : std::initializer_list<juce::Component*> { &noise, &up, &down, &cymbal, &impact, &impactType, &level, &tone, &width, &tail })
-            c->setAlpha (on ? 1.0f : 0.45f);
-        repaint();
-    }
-}
-
-void RiserPanel::paint (juce::Graphics& g)
-{
-    auto r = getLocalBounds().toFloat();
-    drawPanel (g, r, shownOn ? &col::violet() : nullptr);
-    heading (g, "RISER", 14, 9);
-    note (g, "Built-in sounds, locked to tempo.", { 14, 26, 256, 14 });
-    g.setColour (col::faint);
-    g.setFont (LnF::inter (LnF::Weight::bold, 7.5f, 1.5f));
-    g.drawText ("SOUND", juce::Rectangle<float> (14, 52, 100, 14), juce::Justification::centredLeft);
-    g.setColour (col::edge);
-    g.fillRect (14.0f, 167.0f, r.getWidth() - 28.0f, 1.0f);
-    const bool tr = proc.getPlain ("mode") > 0.5f;
-    note (g, tr ? "Rises with the build, impact on the drop." : "Rises as you turn the big dial.",
-          { 14, r.getBottom() - 20.0f, r.getWidth() - 28.0f, 14 }, juce::Justification::centred, 7.5f, col::faint.brighter (0.3f));
-}
-
 // ============================================================================ MASTER
 MasterPanel::MasterPanel (CktAudioProcessor& p)
     : proc (p),
@@ -139,12 +71,7 @@ void MasterPanel::paint (juce::Graphics& g)
 }
 
 // ============================================================================ SLOT EDITOR
-SlotEditor::SlotEditor (CktAudioProcessor& p, std::function<void()> onDone) : proc (p), done (std::move (onDone))
-{
-    doneButton.onClick = [this] { if (done) done(); };
-    doneButton.setTooltip ("Back to MASTER.");
-    addAndMakeVisible (doneButton);
-}
+SlotEditor::SlotEditor (CktAudioProcessor& p) : proc (p) {}
 
 void SlotEditor::setSlot (int s)
 {
@@ -153,7 +80,6 @@ void SlotEditor::setSlot (int s)
     knobs.clear(); chips.clear(); chipTitles.clear(); on.reset();
     if (s < 0) return;
     const auto& t = col::slot (s);
-    styleButton (doneButton, t);
     on = std::make_unique<ParamToggle> (proc.apvts, sid (s, "on"), t, "ON");
     addAndMakeVisible (*on);
 
@@ -215,8 +141,7 @@ void SlotEditor::setSlot (int s)
 
 void SlotEditor::resized()
 {
-    doneButton.setBounds (222, 8, 50, 20);
-    if (on != nullptr) on->setBounds (176, 8, 40, 20);
+    if (on != nullptr) on->setBounds (232, 8, 40, 20);
     for (size_t i = 0; i < chips.size(); ++i)
         chips[i]->setBounds (14, 84 + (int) i * 38, getWidth() - 28, 20);
     const int n = (int) knobs.size();
@@ -241,7 +166,7 @@ void SlotEditor::paint (juce::Graphics& g)
     g.setFont (LnF::inter (LnF::Weight::bold, 7.5f, 1.5f));
     for (size_t i = 0; i < chipTitles.size(); ++i)
         g.drawText (chipTitles[i], juce::Rectangle<float> (14.0f, 68.0f + (float) i * 38.0f, 120.0f, 14.0f), juce::Justification::centredLeft);
-    note (g, "Drag it on the ring to change the order.", { 14, r.getBottom() - 20.0f, r.getWidth() - 28.0f, 14 },
+    note (g, "Click a slot on the ring to edit it. Drag to reorder.", { 14, r.getBottom() - 20.0f, r.getWidth() - 28.0f, 14 },
           juce::Justification::centred, 7.5f, col::faint.brighter (0.3f));
 }
 
@@ -263,8 +188,9 @@ void Pad::set (bool v)
     param->endChangeGesture();
 }
 
-void Pad::mouseDown (const juce::MouseEvent&)
+void Pad::mouseDown (const juce::MouseEvent& e)
 {
+    if (e.mods.isPopupMenu()) { showMidiMenu (*this, std::string ("pad_") + padKey (pad)); return; }
     const bool latch = proc.getPlain ("pad_latch") > 0.5f;
     const bool isOn = param->getValue() > 0.5f;
     if (latch) set (! isOn);

@@ -1,5 +1,5 @@
 #pragma once
-// CKT - factory presets. Each one lists only what differs from the defaults.
+// VRTX - factory presets. Each one lists only what differs from the defaults.
 #include "ParamDefs.h"
 
 namespace ckt
@@ -7,7 +7,7 @@ namespace ckt
 struct FactoryPreset
 {
     const char* name;
-    const char* category;   // FX or TRANSITION
+    const char* category;   // FX
     const char* tag;        // short line next to the name
     std::vector<std::pair<std::string, float>> values;
 };
@@ -53,42 +53,6 @@ inline const std::vector<FactoryPreset>& factoryPresets()
             { "echo_width", 100 }, { "filter_amount", 50 }, { "phase_type", 0 }, { "phase_amount", 40 },
             { "crush_on", 0 }, { "gate_on", 0 }, { "duck", 35 } } });
 
-        // ---------------------------------------------------------------- TRANSITION: the build rides the dial
-        v.push_back ({ "Festival Build", "TRANSITION", "8-BAR RISER", {
-            { "mode", 1 }, { "trans_bars", 3 }, { "trans_curve", 1 },
-            { "riser_on", 1 }, { "riser_noise", 1 }, { "riser_up", 1 }, { "impact_on", 1 }, { "impact_type", 0 },
-            { "riser_tone", 65 }, { "lo_cut", 40 }, { "duck", 40 }, { "crush_amount", 40 }, { "crush_bits", 8 } } });
-        v.push_back ({ "Quick Lift", "TRANSITION", "2-BAR LIFT", {
-            { "mode", 1 }, { "trans_bars", 1 }, { "trans_curve", 0 },
-            { "riser_on", 1 }, { "riser_noise", 1 }, { "riser_up", 0 }, { "impact_type", 1 },
-            { "wash_amount", 60 }, { "crush_on", 0 }, { "gate_on", 0 }, { "riser_tail", 1 } } });
-        v.push_back ({ "Wash Out", "TRANSITION", "8-BAR WASH", {
-            { "mode", 1 }, { "trans_bars", 3 }, { "trans_curve", 2 },
-            { "ring_order", ringOrder ({ kWash, kFilter, kEcho, kPhase, kCrush, kGate }) },
-            { "wash_type", 3 }, { "wash_size", 95 }, { "filter_type", 1 }, { "riser_on", 1 }, { "riser_noise", 0 }, { "riser_up", 0 },
-            { "riser_cymbal", 1 }, { "impact_type", 2 }, { "riser_tail", 3 }, { "crush_on", 0 }, { "gate_on", 0 } } });
-        v.push_back ({ "Glitch Drop", "TRANSITION", "4-BAR GLITCH", {
-            { "mode", 1 }, { "trans_bars", 2 }, { "trans_curve", 1 },
-            { "ring_order", ringOrder ({ kGate, kCrush, kFilter, kEcho, kPhase, kWash }) },
-            { "gate_rate", 2 }, { "gate_shape", 5 }, { "crush_bits", 5 }, { "crush_rate", 16 }, { "filter_type", 2 },
-            { "riser_on", 1 }, { "riser_noise", 0 }, { "riser_up", 1 }, { "impact_type", 1 }, { "wash_on", 0 } } });
-        v.push_back ({ "Tape Fall", "TRANSITION", "4-BAR DOWN", {
-            { "mode", 1 }, { "trans_bars", 2 }, { "trans_curve", 0 },
-            { "filter_type", 1 }, { "filter_reso", 55 }, { "phase_type", 1 }, { "riser_on", 1 }, { "riser_noise", 1 },
-            { "riser_up", 0 }, { "riser_down", 1 }, { "impact_type", 0 }, { "riser_tail", 3 }, { "gate_on", 0 } } });
-        v.push_back ({ "Loop Builder", "TRANSITION", "LOOPS EVERY 4", {
-            { "mode", 1 }, { "trans_bars", 2 }, { "trans_trigger", 1 }, { "trans_peak", 75 }, { "trans_curve", 1 },
-            { "riser_on", 1 }, { "riser_noise", 1 }, { "riser_up", 0 }, { "impact_on", 0 }, { "crush_on", 0 } } });
-        v.push_back ({ "Echo Exit", "TRANSITION", "2-BAR EXIT", {
-            { "mode", 1 }, { "trans_bars", 1 }, { "trans_curve", 2 },
-            { "ring_order", ringOrder ({ kEcho, kFilter, kWash, kPhase, kCrush, kGate }) },
-            { "echo_time", 3 }, { "echo_feedback", 85 }, { "echo_width", 100 }, { "impact_on", 0 }, { "tails", 1 },
-            { "crush_on", 0 }, { "gate_on", 0 } } });
-        v.push_back ({ "Breakdown Swell", "TRANSITION", "8-BAR SWELL", {
-            { "mode", 1 }, { "trans_bars", 3 }, { "trans_curve", 2 }, { "ring_style", 1 },
-            { "phase_type", 0 }, { "phase_rate", 0 }, { "wash_type", 1 }, { "wash_size", 90 },
-            { "riser_on", 1 }, { "riser_noise", 1 }, { "riser_up", 0 }, { "riser_cymbal", 1 }, { "impact_type", 2 },
-            { "crush_on", 0 }, { "gate_on", 0 }, { "riser_tail", 3 } } });
         return v;
     }();
     return list;

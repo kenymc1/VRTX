@@ -65,6 +65,7 @@ CktAudioProcessor::CktAudioProcessor()
         paramMap[d.id] = apvts.getRawParameterValue (d.id);
         apvts.getParameter (d.id)->addListener (this);
     }
+    for (auto& a : ccMap) a.store (-1);
     refreshUserPresets();
 }
 
@@ -97,7 +98,6 @@ EngineParams CktAudioProcessor::readParams() const
     auto b = [&v] (const char* id) { return v (id) > 0.5f; };
     auto i = [&v] (const char* id) { return (int) std::lround (v (id)); };
     EngineParams e;
-    e.mode = i ("mode");
     e.dial = v ("dial") * 0.01f;
     e.ringStyle = i ("ring_style");
     e.order = orderFromIndex (i ("ring_order"));
@@ -106,13 +106,6 @@ EngineParams CktAudioProcessor::readParams() const
     e.loCut = v ("lo_cut"); e.hiCut = v ("hi_cut");
     e.duck = v ("duck") * 0.01f;
     e.tails = b ("tails");
-    e.transBars = i ("trans_bars"); e.transCurve = i ("trans_curve"); e.transTrigger = i ("trans_trigger");
-    e.transGo = b ("trans_go"); e.transPeak = v ("trans_peak") * 0.01f;
-    e.riserOn = b ("riser_on"); e.riserNoise = b ("riser_noise"); e.riserUp = b ("riser_up");
-    e.riserDown = b ("riser_down"); e.riserCymbal = b ("riser_cymbal");
-    e.impactOn = b ("impact_on"); e.impactType = i ("impact_type");
-    e.riserLevelDb = v ("riser_level"); e.riserTone = v ("riser_tone") * 0.01f; e.riserWidth = v ("riser_width") * 0.01f;
-    e.riserTail = i ("riser_tail");
     for (int s = 0; s < kNumSlots; ++s)
     {
         e.slotOn[(size_t) s] = p (sid (s, "on"))->load() > 0.5f;
@@ -130,9 +123,11 @@ EngineParams CktAudioProcessor::readParams() const
     return e;
 }
 
-void CktAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void CktAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    handleMidi (midi);
+    midi.clear();
     for (int c = getTotalNumInputChannels(); c < getTotalNumOutputChannels(); ++c)
         buffer.clear (c, 0, buffer.getNumSamples());
 
@@ -147,6 +142,107 @@ void CktAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
             if (auto sig = pos->getTimeSignature()) { t.numerator = std::max (1, sig->numerator); t.denominator = std::max (1, sig->denominator); }
         }
     engine.process (buffer, readParams(), t);
+}
+
+//==============================================================================
+// MIDI. A learned CC moves its parameter like the host's own automation would; notes C1 to D#1 play the pads.
+void CktAudioProcessor::handleMidi (const juce::MidiBuffer& midi)
+{
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        if (m.isController())
+        {
+            const int slot = (m.getChannel() - 1) * 128 + m.getControllerNumber();
+            if (slot < 0 || slot >= numCcSlots) continue;
+            const int learning = learnParam.exchange (-1);
+            if (learning >= 0 && learning < (int) rangedParams.size())
+            {
+                for (auto& a : ccMap) { int expected = learning; a.compare_exchange_strong (expected, -1); }
+                ccMap[(size_t) slot].store (learning);
+                lastLearnedParam.store (learning);
+                ++learnSerial;
+            }
+            const int idx = ccMap[(size_t) slot].load();
+            if (idx >= 0 && idx < (int) rangedParams.size())
+            {
+                auto* prm = rangedParams[(size_t) idx];
+                const float v = (float) m.getControllerValue() / 127.0f;
+                if (std::abs (prm->getValue() - v) > 1.0e-4f) prm->setValueNotifyingHost (v);
+            }
+        }
+        else if (m.isNoteOn() || m.isNoteOff())
+        {
+            const int k = m.getNoteNumber() - padNoteBase;
+            if (k < 0 || k >= kNumPads) continue;
+            auto* prm = apvts.getParameter (juce::String ("pad_") + padKey (k));
+            const bool latch = p ("pad_latch")->load() > 0.5f;
+            if (m.isNoteOn())
+                prm->setValueNotifyingHost (latch ? (prm->getValue() > 0.5f ? 0.0f : 1.0f) : 1.0f);
+            else if (! latch)
+                prm->setValueNotifyingHost (0.0f);
+        }
+    }
+}
+
+void CktAudioProcessor::forgetMidi (const std::string& id)
+{
+    const int idx = paramIndex (id);
+    if (idx < 0) return;
+    for (auto& a : ccMap) { int expected = idx; a.compare_exchange_strong (expected, -1); }
+    if (learnParam.load() == idx) learnParam.store (-1);
+}
+
+juce::String CktAudioProcessor::midiLabel (const std::string& id) const
+{
+    const int idx = paramIndex (id);
+    if (idx < 0) return {};
+    for (int s = 0; s < numCcSlots; ++s)
+        if (ccMap[(size_t) s].load() == idx)
+            return "CC " + juce::String (s % 128) + ", channel " + juce::String (s / 128 + 1);
+    return {};
+}
+
+std::string CktAudioProcessor::learningParam() const
+{
+    const int idx = learnParam.load();
+    return idx >= 0 && idx < (int) paramDefs().size() ? paramDefs()[(size_t) idx].id : std::string();
+}
+
+std::string CktAudioProcessor::lastLearned() const
+{
+    const int idx = lastLearnedParam.load();
+    return idx >= 0 && idx < (int) paramDefs().size() ? paramDefs()[(size_t) idx].id : std::string();
+}
+
+juce::ValueTree CktAudioProcessor::midiMapTree() const
+{
+    juce::ValueTree t ("MIDIMAP");
+    for (int s = 0; s < numCcSlots; ++s)
+    {
+        const int idx = ccMap[(size_t) s].load();
+        if (idx < 0 || idx >= (int) paramDefs().size()) continue;
+        juce::ValueTree c ("CC");
+        c.setProperty ("channel", s / 128 + 1, nullptr);
+        c.setProperty ("cc", s % 128, nullptr);
+        c.setProperty ("param", juce::String (paramDefs()[(size_t) idx].id), nullptr);
+        t.appendChild (c, nullptr);
+    }
+    return t;
+}
+
+void CktAudioProcessor::loadMidiMap (const juce::ValueTree& t)
+{
+    for (auto& a : ccMap) a.store (-1);
+    learnParam.store (-1);
+    if (! t.isValid()) return;
+    for (const auto& c : t)
+    {
+        const int ch = (int) c.getProperty ("channel", 0), cc = (int) c.getProperty ("cc", -1);
+        const int idx = paramIndex (c.getProperty ("param").toString().toStdString());
+        if (ch >= 1 && ch <= 16 && cc >= 0 && cc < 128 && idx >= 0)
+            ccMap[(size_t) ((ch - 1) * 128 + cc)].store (idx);
+    }
 }
 
 //==============================================================================
@@ -240,25 +336,31 @@ void CktAudioProcessor::redo()
 }
 
 //==============================================================================
-static juce::File presetFolderFor (const juce::String& company)
+static juce::File presetFolderFor (const juce::String& company, const juce::String& product)
 {
    #if JUCE_MAC
-    return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Presets/" + company + "/CKT");
+    return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Presets/" + company + "/" + product);
    #else
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (company + "/CKT/Presets");
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (company + "/" + product + "/Presets");
    #endif
 }
 
 juce::File CktAudioProcessor::presetFolder()
 {
-    const auto folder = presetFolderFor ("McEastlandAudio");
-    // presets saved before the McEastlandAudio name came in are copied across once
-    const auto old = presetFolderFor ("McEastland Media Group");
-    if (! folder.isDirectory() && old.isDirectory())
+    const auto folder = presetFolderFor ("McEastlandAudio", "VRTX");
+    // presets saved while the plugin was called CKT are copied across once, under the new file ending
+    if (! folder.isDirectory())
     {
-        folder.createDirectory();
-        for (const auto& f : old.findChildFiles (juce::File::findFiles, false, "*.cktpreset"))
-            f.copyFileTo (folder.getChildFile (f.getFileName()));
+        for (const auto& old : { presetFolderFor ("McEastlandAudio", "CKT"), presetFolderFor ("McEastland Media Group", "CKT") })
+        {
+            if (! old.isDirectory()) continue;
+            folder.createDirectory();
+            for (const auto& f : old.findChildFiles (juce::File::findFiles, false, "*.cktpreset"))
+            {
+                const auto dest = folder.getChildFile (f.getFileNameWithoutExtension() + ".vrtxpreset");
+                if (! dest.exists()) f.copyFileTo (dest);
+            }
+        }
     }
     return folder;
 }
@@ -269,7 +371,7 @@ void CktAudioProcessor::refreshUserPresets()
     const auto& f = factoryPresets();
     for (int i = 0; i < (int) f.size(); ++i)
         presets.push_back ({ f[(size_t) i].name, f[(size_t) i].category, f[(size_t) i].tag, i, {} });
-    auto files = presetFolder().findChildFiles (juce::File::findFiles, false, "*.cktpreset");
+    auto files = presetFolder().findChildFiles (juce::File::findFiles, false, "*.vrtxpreset;*.cktpreset");
     files.sort();
     for (const auto& file : files)
         if (auto xml = juce::XmlDocument::parse (file))
@@ -327,7 +429,7 @@ juce::String CktAudioProcessor::saveUserPreset (const juce::String& rawName)
     if (! folder.createDirectory()) return "Couldn't create the preset folder " + folder.getFullPathName();
     juce::XmlElement xml ("CktPreset");
     xml.setAttribute ("name", name);
-    xml.setAttribute ("tag", p ("mode")->load() > 0.5f ? juce::String (buildBars ((int) p ("trans_bars")->load())) + "-BAR BUILD" : juce::String ("YOUR FX"));
+    xml.setAttribute ("tag", "YOUR FX");
     xml.setAttribute ("version", JucePlugin_VersionString);
     for (const auto& d : paramDefs())
     {
@@ -336,7 +438,7 @@ juce::String CktAudioProcessor::saveUserPreset (const juce::String& rawName)
         e->setAttribute ("id", juce::String (d.id));
         e->setAttribute ("value", (double) p (d.id)->load());
     }
-    const auto file = folder.getChildFile (juce::File::createLegalFileName (name) + ".cktpreset");
+    const auto file = folder.getChildFile (juce::File::createLegalFileName (name) + ".vrtxpreset");
     if (! xml.writeTo (file)) return "Couldn't write " + file.getFullPathName();
     refreshUserPresets();
     apvts.state.setProperty ("presetName", name, nullptr);
@@ -345,14 +447,13 @@ juce::String CktAudioProcessor::saveUserPreset (const juce::String& rawName)
 
 void CktAudioProcessor::rollPreset()
 {
-    // a random factory preset in the same mode as a starting point, then the slot knobs nudged and the ring shuffled a little
+    // a random factory preset as a starting point, then the slot knobs nudged and the ring shuffled a little
     const auto before = captureValues();
     const auto beforeName = getPresetName();
     const auto& f = factoryPresets();
-    const bool transition = p ("mode")->load() > 0.5f;
     std::vector<int> pool;
     for (int i = 1; i < (int) f.size(); ++i)
-        if ((juce::String (f[(size_t) i].category) == "TRANSITION") == transition && juce::String (f[(size_t) i].name) != getPresetName())
+        if (juce::String (f[(size_t) i].name) != getPresetName())
             pool.push_back (i);
     if (pool.empty()) return;
     const int pick = pool[(size_t) random.nextInt ((int) pool.size())];
@@ -441,6 +542,8 @@ void CktAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("pluginVersion", JucePlugin_VersionString, nullptr);
+    state.removeChild (state.getChildWithName ("MIDIMAP"), nullptr);
+    state.appendChild (midiMapTree(), nullptr);   // your MIDI learn travels with the session
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -449,8 +552,12 @@ void CktAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
         {
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
-            // pads and GO are played live: a saved session never comes back with one held down
+            auto tree = juce::ValueTree::fromXml (*xml);
+            const auto map = tree.getChildWithName ("MIDIMAP");
+            loadMidiMap (map);
+            tree.removeChild (map, nullptr);
+            apvts.replaceState (tree);
+            // the pads are played live: a saved session never comes back with one held down
             for (const auto& d : paramDefs())
                 if (d.perform) if (auto* param = apvts.getParameter (d.id)) param->setValueNotifyingHost (0.0f);
             undoStack.clear(); redoStack.clear();

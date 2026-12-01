@@ -20,7 +20,7 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return JucePlugin_Name; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 6.0; }
@@ -71,6 +71,20 @@ public:
     void undo();
     void redo();
 
+    // ---- MIDI: learn a controller's knobs, and play the pads from notes C1 to D#1
+    static constexpr int padNoteBase = 36;
+    /** The next CC that arrives drives this parameter. */
+    void startMidiLearn (const std::string& id) { learnParam.store (ckt::paramIndex (id)); }
+    void cancelMidiLearn() { learnParam.store (-1); }
+    void forgetMidi (const std::string& id);
+    /** "CC 21, channel 1", or empty when nothing drives it. */
+    juce::String midiLabel (const std::string& id) const;
+    /** The parameter waiting for a CC, or empty. */
+    std::string learningParam() const;
+    /** Goes up by one each time a CC is learned, so the screen can say so. */
+    int learnCount() const { return learnSerial.load(); }
+    std::string lastLearned() const;
+
     /** True for the pads and GO: played live, never stored in presets, snapshots or undo. */
     static bool isPerform (const std::string& id);
 
@@ -84,6 +98,10 @@ private:
     void applyPresetValues (const std::vector<std::pair<std::string, float>>& v);
     void pushUndo (Values before, juce::String beforeName = {});
     juce::ValueTree snapshotTree (int i, bool create);
+
+    void handleMidi (const juce::MidiBuffer&);
+    juce::ValueTree midiMapTree() const;
+    void loadMidiMap (const juce::ValueTree&);
 
     void parameterValueChanged (int, float) override {}
     void parameterGestureChanged (int index, bool starting) override;
@@ -100,6 +118,10 @@ private:
     int gestureDepth = 0;
     bool applyingBulk = false;
     juce::Random random;
+
+    static constexpr int numCcSlots = 16 * 128;   // channel x controller, holding a parameter index or -1
+    std::array<std::atomic<int>, numCcSlots> ccMap;
+    std::atomic<int> learnParam { -1 }, lastLearnedParam { -1 }, learnSerial { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CktAudioProcessor)
 };

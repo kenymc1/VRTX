@@ -1,7 +1,8 @@
-// CKT - opens the built CKT.vst3 in a window and plays a synthetic drum loop through it in real time,
+// VRTX - opens the built VRTX.vst3 in a window and plays a synthetic drum loop through it in real time,
 // so the display, ring, meters and pads can be checked (and screenshotted) without a DAW.
-// Usage: CktUiPreview /path/to/CKT.vst3 [seconds] [width] [Param Name=0..1 ...]
-//   e.g. CktUiPreview CKT.vst3 8 1000 "Mode=1" "Go=1"   (click around the window, or drive it with xdotool)
+// Usage: CktUiPreview /path/to/VRTX.vst3 [seconds] [width] [Param Name=0..1 ...]
+//   e.g. CktUiPreview VRTX.vst3 8 1000 "Mode=1" "Go=1"   (click around the window, or drive it with xdotool)
+#include <cstdlib>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <cstdio>
@@ -59,6 +60,9 @@ public:
                 buf.setSample (0, i, loop.getSample (0, pos)); buf.setSample (1, i, loop.getSample (1, pos));
                 pos = (pos + 1) % loop.getNumSamples();
             }
+            midi.clear();
+            // CKT_SEND_CC=21:100 plays a controller knob into the plugin twice a second, to try MIDI learn by hand
+            if (ccNum >= 0 && ++count % 24 == 0) midi.addEvent (juce::MidiMessage::controllerEvent (1, ccNum, ccVal), 0);
             plug.processBlock (buf, midi);
             next += block * 1000.0 / sr;
             const auto wait = next - juce::Time::getMillisecondCounterHiRes();
@@ -69,11 +73,14 @@ private:
     juce::AudioPluginInstance& plug;
     double sr;
     juce::AudioBuffer<float> loop;
+    int count = 0;
+public:
+    int ccNum = -1, ccVal = 0;
 };
 
 int main (int argc, char** argv)
 {
-    if (argc < 2) { std::printf ("usage: CktUiPreview CKT.vst3 [seconds] [width] [Param=value ...]\n"); return 2; }
+    if (argc < 2) { std::printf ("usage: CktUiPreview VRTX.vst3 [seconds] [width] [Param=value ...]\n"); return 2; }
     const int seconds = argc > 2 ? std::atoi (argv[2]) : 6, width = argc > 3 ? std::atoi (argv[3]) : 1000;
     juce::ScopedJuceInitialiser_GUI gui;
     juce::AudioPluginFormatManager fm;
@@ -98,8 +105,14 @@ int main (int argc, char** argv)
     }
 
     Player player (*inst, sr);
+    if (auto* cc = std::getenv ("CKT_SEND_CC"))
+    {
+        const auto v = juce::String (cc);
+        player.ccNum = v.upToFirstOccurrenceOf (":", false, false).getIntValue();
+        player.ccVal = v.fromFirstOccurrenceOf (":", false, false).getIntValue();
+    }
     player.startThread();
-    juce::DocumentWindow win ("CKT", juce::Colours::black, 0, true);
+    juce::DocumentWindow win ("VRTX", juce::Colours::black, 0, true);
     win.setUsingNativeTitleBar (true);
     auto* ed = inst->createEditorIfNeeded();
     if (width != ed->getWidth()) ed->setSize (width, width * ed->getHeight() / ed->getWidth());

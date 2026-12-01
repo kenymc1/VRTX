@@ -5,22 +5,6 @@ class CktAudioProcessor;
 
 namespace ckt::ui
 {
-/** RISER: the built-in riser sounds and the impact on the drop. */
-class RiserPanel final : public juce::Component
-{
-public:
-    explicit RiserPanel (CktAudioProcessor& p);
-    void paint (juce::Graphics&) override;
-    void resized() override;
-    void refresh();
-private:
-    CktAudioProcessor& proc;
-    ParamToggle power, noise, up, down, cymbal, impact;
-    ChoiceButton impactType;
-    Knob level, tone, width, tail;
-    bool shownOn = false;
-};
-
 /** MASTER: what happens after the ring. */
 class MasterPanel final : public juce::Component
 {
@@ -34,21 +18,19 @@ private:
     ParamToggle tails;
 };
 
-/** The controls of one slot. Opens in place of MASTER when you click a slot on the ring. */
+/** The controls of one slot: the one you clicked on the ring. */
 class SlotEditor final : public juce::Component
 {
 public:
-    SlotEditor (CktAudioProcessor& p, std::function<void()> onDone);
+    explicit SlotEditor (CktAudioProcessor& p);
     void setSlot (int s);
     int getSlot() const { return slot; }
     void paint (juce::Graphics&) override;
     void resized() override;
 private:
     CktAudioProcessor& proc;
-    std::function<void()> done;
     int slot = -1;
     std::unique_ptr<ParamToggle> on;
-    juce::TextButton doneButton { "DONE" };
     std::vector<std::unique_ptr<ChoiceChips>> chips;
     std::vector<juce::String> chipTitles;
     std::vector<std::unique_ptr<Knob>> knobs;

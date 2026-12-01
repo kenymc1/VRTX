@@ -1,4 +1,5 @@
 #include "Widgets.h"
+#include "../PluginProcessor.h"
 
 namespace ckt::ui
 {
@@ -17,10 +18,63 @@ void styleButton (juce::Button& b, const Theme& t)
     b.setColour (juce::TextButton::textColourOffId, col::text.withAlpha (0.8f));
 }
 
+// ============================================================================ MIDI learn
+void showMidiMenu (juce::Component& from, const std::string& paramId)
+{
+    auto* ed = from.findParentComponentOfClass<juce::AudioProcessorEditor>();
+    auto* proc = ed != nullptr ? dynamic_cast<CktAudioProcessor*> (ed->getAudioProcessor()) : nullptr;
+    if (proc == nullptr || findDef (paramId) == nullptr) return;
+
+    const auto mapped = proc->midiLabel (paramId);
+    const bool learning = proc->learningParam() == paramId;
+    juce::PopupMenu m;
+    m.addSectionHeader (juce::String (def (paramId).name));
+    if (learning) m.addItem (3, "Cancel MIDI learn");
+    else          m.addItem (1, mapped.isEmpty() ? "MIDI Learn" : "MIDI Learn again");
+    if (mapped.isNotEmpty()) m.addItem (2, "Forget MIDI (" + mapped + ")");
+    for (int k = 0; k < kNumPads; ++k)
+        if (paramId == std::string ("pad_") + padKey (k))
+            m.addItem (-1, "Also plays from MIDI note " + juce::MidiMessage::getMidiNoteName (CktAudioProcessor::padNoteBase + k, true, true, 3), false, false);
+
+    juce::Component::SafePointer<juce::AudioProcessorEditor> safe (ed);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from), [safe, proc, paramId] (int r)
+    {
+        if (safe == nullptr) return;
+        if (r == 1) proc->startMidiLearn (paramId);
+        else if (r == 2) proc->forgetMidi (paramId);
+        else if (r == 3) proc->cancelMidiLearn();
+    });
+}
+
+void LearnSlider::mouseDown (const juce::MouseEvent& e)
+{
+    menuClick = e.mods.isPopupMenu();
+    if (menuClick) { showMidiMenu (*this, learnId); return; }
+    juce::Slider::mouseDown (e);
+}
+void LearnSlider::mouseUp (const juce::MouseEvent& e)
+{
+    if (menuClick) { menuClick = false; return; }
+    juce::Slider::mouseUp (e);
+}
+
+void LearnButton::mouseDown (const juce::MouseEvent& e)
+{
+    menuClick = e.mods.isPopupMenu();
+    if (menuClick) { showMidiMenu (*this, learnId); return; }
+    juce::TextButton::mouseDown (e);
+}
+void LearnButton::mouseUp (const juce::MouseEvent& e)
+{
+    if (menuClick) { menuClick = false; return; }
+    juce::TextButton::mouseUp (e);
+}
+
 // ============================================================================ Knob
 Knob::Knob (APVTS& s, const std::string& paramId, const Theme& theme, juce::String t)
     : id (paramId), title (t.isNotEmpty() ? t : juce::String (def (paramId).name).toUpperCase()), param (s.getParameter (paramId))
 {
+    slider.learnId = paramId;
     slider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     slider.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
@@ -72,7 +126,7 @@ void Knob::paint (juce::Graphics& g)
 
 // ============================================================================ ParamToggle
 ParamToggle::ParamToggle (APVTS& s, const std::string& paramId, const Theme& theme, juce::String text)
-    : juce::TextButton (text), id (paramId)
+    : LearnButton (text, paramId), id (paramId)
 {
     setClickingTogglesState (true);
     attach = std::make_unique<APVTS::ButtonAttachment> (s, paramId, *this);
@@ -87,7 +141,7 @@ ChoiceChips::ChoiceChips (APVTS& s, const std::string& paramId, const Theme& the
     const auto& d = def (paramId);
     for (int i = 0; i < (int) d.choices.size(); ++i)
     {
-        auto* b = buttons.add (new juce::TextButton (i < labels.size() ? labels[i] : juce::String (d.choices[(size_t) i])));
+        auto* b = buttons.add (new LearnButton (i < labels.size() ? labels[i] : juce::String (d.choices[(size_t) i]), paramId));
         b->setTooltip (d.tip);
         b->onClick = [this, i] { if (attach) attach->setValueAsCompleteGesture ((float) i); };
         addAndMakeVisible (b);
@@ -112,7 +166,7 @@ void ChoiceChips::resized()
 
 // ============================================================================ ChoiceButton
 ChoiceButton::ChoiceButton (APVTS& s, const std::string& paramId, const Theme& t)
-    : id (paramId), param (s.getParameter (paramId)), theme (&t)
+    : LearnButton ({}, paramId), id (paramId), param (s.getParameter (paramId)), theme (&t)
 {
     attach = std::make_unique<juce::ParameterAttachment> (*param, [this] (float v) { current = (int) std::lround (v); repaint(); });
     attach->sendInitialUpdate();

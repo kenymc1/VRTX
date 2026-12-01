@@ -26,7 +26,7 @@ private:
     CktAudioProcessor& proc;
     std::function<void (int)> select;
     float depth = 0.0f;
-    bool selected = false, dragging = false, dropHover = false;
+    bool selected = false, dragging = false, dropHover = false, menuClick = false;
 };
 
 /** The big dial in the middle of the ring. */
@@ -42,7 +42,6 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void refresh();
 private:
-    bool editable() const;
     void setDial (float v01);
     CktAudioProcessor& proc;
     juce::RangedAudioParameter* param;
@@ -50,7 +49,7 @@ private:
     bool dragging = false;
 };
 
-/** FX RING: the dial, the six slots around it, the ring style and (in TRANSITION) the build's peak. */
+/** FX RING: the dial, the six slots around it, and the ring style. */
 class RingPanel final : public juce::Component
 {
 public:
@@ -66,7 +65,6 @@ private:
     BigDial dial;
     std::array<std::unique_ptr<SlotTile>, kNumSlots> tiles;
     ChoiceChips style;
-    Knob peak;
     std::array<int, kNumSlots> shownOrder {};
 };
 } // namespace ckt::ui

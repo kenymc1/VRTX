@@ -5,44 +5,41 @@ using namespace ckt::ui;
 
 CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p),
-      mode (p.apvts, "mode", col::violet(), { "FX", "TRANSITION" }),
       input (p.apvts, "in_gain", col::violet(), "INPUT"),
       output (p.apvts, "out_gain", col::violet(), "OUTPUT"),
-      presetBar (p), display (p), riser (p),
+      presetBar (p), display (p),
       ring (p, [this] (int s) { selectSlot (s); }),
       master (p),
-      slotEditor (p, [this] { selectSlot (-1); }),
+      slotEditor (p),
       perform (p)
 {
     setLookAndFeel (&lnf);
     board.setLookAndFeel (&lnf);
     addAndMakeVisible (board);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &mode, &input, &output, &presetBar, &display, &riser, &ring, &master, &perform })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &input, &output, &presetBar, &display, &slotEditor, &ring, &master, &perform })
         board.addAndMakeVisible (c);
-    board.addChildComponent (slotEditor);
 
-    mode.gap = 0;
     auto gainText = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
     for (auto* k : { &input, &output })
     {
         k->format = gainText;
         k->titleSize = 7.5f; k->valueSize = 9.0f; k->titleH = 12; k->valueH = 13;
     }
-    mode.setBounds (470, 22, 236, 34);
     input.setBounds (862, 6, 52, 66);
     output.setBounds (928, 6, 52, 66);
     presetBar.setBounds (16, 82, 968, 24);
     display.setBounds (16, 114, 968, 124);
-    riser.setBounds (16, 246, 284, 274);
     ring.setBounds (310, 246, 380, 274);
     master.setBounds (700, 246, 284, 274);
-    slotEditor.setBounds (700, 246, 284, 274);
+    slotEditor.setBounds (16, 246, 284, 274);
     perform.setBounds (16, 528, 968, 78);
 
     setResizable (true, true);
     setResizeLimits (designW * 6 / 10, designH * 6 / 10, designW * 2, designH * 2);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) designW / designH);
     setSize (designW, designH);
+    selectSlot (-1);
+    seenLearn = p.learnCount();
     startTimerHz (30);
 }
 
@@ -63,11 +60,9 @@ void CktAudioProcessorEditor::paint (juce::Graphics& g) { g.fillAll (col::bg); }
 
 void CktAudioProcessorEditor::selectSlot (int s)
 {
-    if (s == selected) s = -1;
+    if (s < 0) s = proc.getOrder()[0];   // the editor always shows a slot
     selected = s;
     slotEditor.setSlot (s);
-    slotEditor.setVisible (s >= 0);
-    master.setVisible (s < 0);
     ring.setSelected (s);
 }
 
@@ -88,21 +83,28 @@ void CktAudioProcessorEditor::timerCallback()
 {
     presetBar.refresh();
     display.refresh();
-    riser.refresh();
     ring.refresh();
     perform.refresh();
 
     auto& e = proc.getEngine();
-    const bool tr = proc.getPlain ("mode") > 0.5f;
     juce::String t1 = juce::String (e.bpm.load(), 1) + " BPM";
     juce::String t2 = (e.hostSync.load() ? "SYNC TO HOST  " : "INTERNAL  ") + juce::String (e.sigNum.load()) + "/" + juce::String (e.sigDen.load());
-    auto i = hoverText();
+    juce::String i;
+    const auto now = juce::Time::getMillisecondCounter();
+    if (proc.learnCount() != seenLearn) { seenLearn = proc.learnCount(); learnedUntil = now + 4000; }
+    const auto learning = proc.learningParam();
+    if (! learning.empty())
+        i = "MIDI LEARN: move a knob, fader or button on your controller to take over " + juce::String (def (learning).name)
+          + ". Right-click it again to cancel.";
+    else if (now < learnedUntil && ! proc.lastLearned().empty())
+        i = juce::String (def (proc.lastLearned()).name) + " now follows your controller's " + proc.midiLabel (proc.lastLearned()) + ".";
+    else
+        i = hoverText();
     if (i.isEmpty())
-        i = tr ? "TRANSITION: press GO and the build turns the dial for you, drops on the bar and snaps back. Hover over anything to learn what it does."
-               : "FX: turn the big dial and the slots come in around the ring. Hover over anything to learn what it does.";
-    if (t1 != tempoText || t2 != tempoSub || i != info || tr != lastTransition)
+        i = "Turn the big dial and the six effects come in around the ring. Click a slot to edit it. Right-click any control to MIDI learn it.";
+    if (t1 != tempoText || t2 != tempoSub || i != info)
     {
-        tempoText = t1; tempoSub = t2; info = i; lastTransition = tr;
+        tempoText = t1; tempoSub = t2; info = i;
         board.repaint (juce::Rectangle<int> (720, 16, 124, 46));
         board.repaint (juce::Rectangle<int> (16, 614, 968, 28));
     }
@@ -117,7 +119,7 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
         g.setGradientFill (glow);
         g.fillRect (0.0f, 0.0f, W, 260.0f);
     }
-    drawLogo (g, { 20.0f, 10.0f, 210.0f, 60.0f });
+    drawLogo (g, { 20.0f, 10.0f, 210.0f, 60.0f }, "VRTX");
 
     // tagline
     g.setColour (col::text.withAlpha (0.9f));
@@ -127,12 +129,7 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
     g.fillRect (250.0f, 44.0f, 120.0f, 1.0f);
     g.setColour (col::dim);
     g.setFont (LnF::inter (LnF::Weight::medium, 9.0f, 1.6f));
-    g.drawText ("+ TRANSITION BUILDER", juce::Rectangle<float> (250, 52, 210, 14), juce::Justification::centredLeft);
-
-    // mode label
-    g.setColour (col::faint.brighter (0.3f));
-    g.setFont (LnF::inter (LnF::Weight::bold, 7.0f, 1.6f));
-    g.drawText ("MODE", juce::Rectangle<float> (470, 8, 100, 12), juce::Justification::centredLeft);
+    g.drawText ("SIX EFFECTS  +  PERFORM PADS", juce::Rectangle<float> (250, 52, 260, 14), juce::Justification::centredLeft);
 
     // tempo box
     {

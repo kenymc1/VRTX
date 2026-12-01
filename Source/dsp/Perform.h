@@ -1,5 +1,5 @@
 #pragma once
-// CKT - the PERFORM pads: STUTTER, HALF-TIME, TAPE STOP and REVERSE.
+// VRTX - the PERFORM pads: STUTTER, HALF-TIME, TAPE STOP and REVERSE.
 // All four read from one shared history of the incoming sound. The pad pressed last plays;
 // letting go crossfades back (4 ms) to the next pad still held, or to the live sound.
 #include "Common.h"

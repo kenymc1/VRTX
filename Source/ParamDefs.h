@@ -1,5 +1,5 @@
 #pragma once
-// CKT - every parameter, its range, default and the plain-language tooltip shown when you hover it.
+// VRTX - every parameter, its range, default and the plain-language tooltip shown when you hover it.
 // One table drives the plugin, the screen, presets and ROLL.
 #include <array>
 #include <string>
@@ -20,7 +20,7 @@ struct ParamDef
     std::string unit;
     std::vector<std::string> choices;
     std::string tip;
-    bool perform = false;   // played live (pads, GO): left out of presets, snapshots, undo and ROLL
+    bool perform = false;   // played live (the pads): left out of presets, snapshots, undo and ROLL
 };
 
 inline const char* slotKey (int s)   { static const char* k[] = { "filter", "echo", "wash", "crush", "phase", "gate" }; return k[s]; }
@@ -56,42 +56,18 @@ inline const std::vector<ParamDef>& paramDefs()
         { P p; p.id = id; p.name = name; p.kind = P::Choice; p.max = (float) ch.size() - 1; p.def = (float) df; p.choices = ch; p.tip = tip; d.push_back (p); };
 
         // ---- global
-        C ("mode", "Mode", { "FX", "Transition" }, 0,
-           "FX: you turn the big dial yourself. TRANSITION: the dial rides a build over 1, 2, 4 or 8 bars and snaps back on the drop.");
         F ("dial", "Dial", 0, 100, 0, "%",
-           "The big dial. Turn it up and the effect slots come in one after another around the ring. In TRANSITION the build turns it for you.");
+           "The big dial. Turn it up and the effect slots come in one after another around the ring.");
         C ("ring_style", "Ring Style", { "In Turn", "Together" }, 0,
            "IN TURN: slots come in one after another as you turn. TOGETHER: every slot rises at once.");
         { P p; p.id = "ring_order"; p.name = "Ring Order"; p.kind = P::Int; p.max = 719; p.def = 0; p.tip = "The order of the six slots around the ring. Drag a slot onto another to swap them."; d.push_back (p); }
-        F ("in_gain", "Input", -24, 24, 0, "dB", "Level going into CKT.");
-        F ("out_gain", "Output", -24, 12, 0, "dB", "Level coming out of CKT.");
-        F ("mix", "Mix", 0, 100, 100, "%", "Whole plugin, wet and dry. 100% is all CKT, 0% is your track untouched.");
-        F ("lo_cut", "Lo Cut", 20, 1000, 20, "Hz", "Cuts low end from the effects and risers. All the way down is off.", 120);
-        F ("hi_cut", "Hi Cut", 1000, 20000, 20000, "Hz", "Cuts top end from the effects and risers. All the way up is off.", 6000);
+        F ("in_gain", "Input", -24, 24, 0, "dB", "Level going into VRTX.");
+        F ("out_gain", "Output", -24, 12, 0, "dB", "Level coming out of VRTX.");
+        F ("mix", "Mix", 0, 100, 100, "%", "Whole plugin, wet and dry. 100% is all VRTX, 0% is your track untouched.");
+        F ("lo_cut", "Lo Cut", 20, 1000, 20, "Hz", "Cuts low end from the effects. All the way down is off.", 120);
+        F ("hi_cut", "Hi Cut", 1000, 20000, 20000, "Hz", "Cuts top end from the effects. All the way up is off.", 6000);
         F ("duck", "Duck", 0, 100, 0, "%", "Pulls the echo and reverb down while your track is loud, so the tails fill the gaps.");
-        B ("tails", "Tails", true, "On: echoes and reverb ring out after you turn down or hit the drop. Off: they stop with the dial.");
-
-        // ---- TRANSITION
-        C ("trans_bars", "Build Length", { "1 Bar", "2 Bars", "4 Bars", "8 Bars" }, 2, "How long the build takes, from GO to the drop.");
-        C ("trans_curve", "Build Curve", { "Linear", "Exponential", "S-Curve" }, 1,
-           "How the build rises. Exponential stays low and rushes up at the end, like most risers.");
-        C ("trans_trigger", "Build Trigger", { "Press GO", "Loop" }, 0,
-           "PRESS GO: a build starts at the bar when GO switches on, live or from automation. LOOP: it repeats every build length while your track plays, dropping on the bar.");
-        B ("trans_go", "Go", false, "Starts a build at the bar. In your DAW, draw GO on at the bar where the build should start: the drop lands one build length later. Switch it on again during a build to stop it.", true);
-        F ("trans_peak", "Peak", 0, 100, 100, "%", "How far the build turns the dial before the drop.");
-
-        // ---- riser
-        B ("riser_on", "Riser On", false, "Built-in riser sounds that follow the big dial: as it goes up, they rise.");
-        B ("riser_noise", "Noise Sweep", true, "White noise swept up through a filter.");
-        B ("riser_up", "Up-Lifter", true, "A synth sweep that climbs three octaves.");
-        B ("riser_down", "Down-Lifter", false, "A falling sweep. In TRANSITION it plays just after the drop.");
-        B ("riser_cymbal", "Reverse Cymbal", false, "A crash played backwards, swelling into the drop.");
-        B ("impact_on", "Impact", true, "A hit on the drop, at the end of every build.");
-        C ("impact_type", "Impact Type", { "Sub Boom", "Big Hit", "Crash" }, 0, "The sound of the impact on the drop.");
-        F ("riser_level", "Riser Level", -36, 6, -6, "dB", "Volume of the riser sounds and the impact.");
-        F ("riser_tone", "Riser Tone", 0, 100, 50, "%", "Darker to brighter risers.");
-        F ("riser_width", "Riser Width", 0, 100, 80, "%", "How wide the risers spread across the speakers.");
-        C ("riser_tail", "Riser Tail", { "Off", "1/4 Bar", "1/2 Bar", "1 Bar" }, 2, "How long the risers fade after the drop.");
+        B ("tails", "Tails", true, "On: echoes and reverb ring out after you turn the dial down. Off: they stop with the dial.");
 
         // ---- the six slots
         for (int s = 0; s < kNumSlots; ++s)
@@ -150,6 +126,16 @@ inline const std::vector<ParamDef>& paramDefs()
         C ("reverse_rate", "Reverse Rate", { "1 Beat", "1/2 Bar", "1 Bar" }, 1, "Length of each reversed piece.");
         B ("pad_latch", "Latch", false, "On: a pad stays on after you let go. Click it again to stop.");
         C ("pad_quant", "Quantise", { "Off", "1/16", "1/8", "1/4", "1 Bar" }, 3, "Pads wait for this note before they start, so they land in time.");
+
+        // The first eight land on a controller's eight knobs in the host's device view
+        // (Ableton Live's first macro page, an S49's knobs). Saved sets find parameters by id, so the order is free to change.
+        static const char* const firstEight[] = { "dial", "mix", "filter_amount", "echo_amount", "wash_amount", "crush_amount", "phase_amount", "gate_amount" };
+        auto rank = [] (const P& p)
+        {
+            for (int i = 0; i < 8; ++i) if (p.id == firstEight[i]) return i;
+            return 8;
+        };
+        std::stable_sort (d.begin(), d.end(), [&] (const P& a, const P& b) { return rank (a) < rank (b); });
         return d;
     }();
     return defs;
@@ -159,6 +145,13 @@ inline const ParamDef* findDef (const std::string& id)
 {
     for (auto& p : paramDefs()) if (p.id == id) return &p;
     return nullptr;
+}
+
+inline int paramIndex (const std::string& id)
+{
+    const auto& d = paramDefs();
+    for (size_t i = 0; i < d.size(); ++i) if (d[i].id == id) return (int) i;
+    return -1;
 }
 
 // ---- ring order: one of the 720 orders of the six slots, stored as a number
