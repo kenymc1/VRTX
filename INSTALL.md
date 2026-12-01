@@ -1,6 +1,6 @@
 # Installing CKT
 
-CKT is a two-in-one effect plugin by McEastland Media Group: a performance multi-FX and a transition builder with its own riser sounds. It works in Ableton Live and most other music apps (VST3), in Logic and GarageBand on Mac (Audio Unit), and as its own app.
+CKT is a two-in-one effect plugin by McEastlandAudio: a performance multi-FX and a transition builder with its own riser sounds. It works in Ableton Live and most other music apps (VST3), in Logic and GarageBand on Mac (Audio Unit), and as its own app.
 
 This copy of CKT isn't signed by Apple or Microsoft yet, so your computer will warn you once before it installs. The steps below get you past that.
 
@@ -26,9 +26,9 @@ This copy of CKT isn't signed by Apple or Microsoft yet, so your computer will w
 
 1. Open Live's settings: **Live > Settings** on Mac, or **Options > Preferences** on Windows. Then go to **Plug-Ins**.
 2. Turn on **Use VST3 Plug-in System Folders**, then click **Rescan**.
-3. CKT is in the Browser under **Plug-Ins > VST3 > McEastland Media Group**. Drag it onto any track, a group or your master, wherever you want a build or an effect.
+3. CKT is in the Browser under **Plug-Ins > VST3 > McEastlandAudio**. Drag it onto any track, a group or your master, wherever you want a build or an effect.
 
-In Logic or GarageBand, CKT is under **Audio Units > McEastland Media Group**.
+In Logic or GarageBand, CKT is under **Audio Units > McEastlandAudio**.
 
 ## A build to the drop in Ableton
 

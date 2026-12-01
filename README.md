@@ -1,6 +1,6 @@
 # CKT
 
-A two-in-one effect plugin by McEastland Media Group, in the same family as HITT.
+A two-in-one effect plugin by McEastlandAudio, in the same family as HITT.
 
 - **FX mode:** a performance multi-FX. Turn the big dial and six effects come in around the ring: FILTER, ECHO, WASH, CRUSH, PHASE and GATE. Drag a slot onto another to change the order, click it to edit it.
 - **TRANSITION mode:** a build to the drop. The build turns the dial for you over 1, 2, 4 or 8 bars, plays the built-in risers (noise sweep, up-lifter, down-lifter, reverse cymbal) and hits an impact on the drop, all in time with your track.

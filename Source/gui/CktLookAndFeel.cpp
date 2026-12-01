@@ -38,7 +38,7 @@ CktLookAndFeel::CktLookAndFeel()
 
 juce::Typeface::Ptr CktLookAndFeel::typeface (Weight w)
 {
-    static juce::Typeface::Ptr faces[5];
+    static juce::Typeface::Ptr faces[6];
     auto& f = faces[(int) w];
     if (f == nullptr)
     {
@@ -49,6 +49,7 @@ juce::Typeface::Ptr CktLookAndFeel::typeface (Weight w)
             case Weight::bold:         f = juce::Typeface::createSystemTypefaceFor (BinaryData::InterBold_otf, BinaryData::InterBold_otfSize); break;
             case Weight::extraBold:    f = juce::Typeface::createSystemTypefaceFor (BinaryData::InterExtraBold_otf, BinaryData::InterExtraBold_otfSize); break;
             case Weight::displayBlack: f = juce::Typeface::createSystemTypefaceFor (BinaryData::InterDisplayBlack_otf, BinaryData::InterDisplayBlack_otfSize); break;
+            case Weight::light:        f = juce::Typeface::createSystemTypefaceFor (BinaryData::InterLight_otf, BinaryData::InterLight_otfSize); break;
         }
     }
     return f;
@@ -232,4 +233,35 @@ void drawLogo (juce::Graphics& g, juce::Rectangle<float> r)
     g.fillPath (text);
 }
 
+
+void drawCompanyLogo (juce::Graphics& g, float cx, float cy, float h)
+{
+    // logo C: McEastland bold + Audio light, one word, one-colour level bars on each side that shrink outward
+    using W = CktLookAndFeel::Weight;
+    const auto fb = CktLookAndFeel::inter (W::extraBold, h * 1.38f), fl = CktLookAndFeel::inter (W::light, h * 1.38f);
+    const float w1 = juce::GlyphArrangement::getStringWidth (fb, "McEastland");
+    const float w2 = juce::GlyphArrangement::getStringWidth (fl, "Audio");
+    const float tw = w1 + w2, x = cx - tw * 0.5f;
+    const float base = cy + fb.getAscent() * 0.36f;
+    g.setFont (fb); g.setColour (col::text);
+    g.drawSingleLineText ("McEastland", juce::roundToInt (x), juce::roundToInt (base));
+    g.setFont (fl); g.setColour (col::violet().hi.withAlpha (0.85f));
+    g.drawSingleLineText ("Audio", juce::roundToInt (x + w1), juce::roundToInt (base));
+
+    static const float heights[] = { 1.0f, 0.8f, 0.66f, 0.92f, 0.55f, 0.7f, 0.42f };   // nearest the word first
+    const float bw = h * 0.22f, gap = h * 0.2f, pad = h * 0.55f, mh = h * 1.15f;
+    const auto edge = col::violet().lo, mid = col::violet().hi;
+    for (int side = -1; side <= 1; side += 2)
+        for (int i = 0; i < 7; ++i)
+        {
+            const float hh = heights[i] * mh * (1.0f - 0.06f * (float) i);
+            const float xc = side < 0 ? cx - tw * 0.5f - pad - (float) i * (bw + gap) - bw * 0.5f
+                                      : cx + tw * 0.5f + pad + (float) i * (bw + gap) + bw * 0.5f;
+            const float alpha = 1.0f - 0.1f * (float) i;
+            juce::ColourGradient gr (edge.withAlpha (alpha), xc, cy - hh * 0.5f, edge.withAlpha (alpha), xc, cy + hh * 0.5f, false);
+            gr.addColour (0.5, mid.withAlpha (alpha));
+            g.setGradientFill (gr);
+            g.fillRect (xc - bw * 0.5f, cy - hh * 0.5f, bw, hh);
+        }
+}
 } // namespace ckt::ui

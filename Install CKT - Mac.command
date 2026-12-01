@@ -73,7 +73,7 @@ CKT $VERSION is installed:
   App:         ~/Applications/CKT.app
 
 In Ableton Live: Settings > Plug-Ins > turn on "Use VST3 Plug-in System Folders", then click Rescan.
-CKT appears under Plug-Ins > VST3 > McEastland Media Group.
+CKT appears under Plug-Ins > VST3 > McEastlandAudio.
 If Live was open while you updated, close it and open it again so it loads the new version.
 
 Press Return to close.

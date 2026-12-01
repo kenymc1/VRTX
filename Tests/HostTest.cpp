@@ -46,6 +46,7 @@ int main (int argc, char** argv)
     CHECK (types.size() == 1, "VST3 bundle scanned (%d plugin found)", types.size());
     if (types.isEmpty()) return 1;
     std::printf ("  plugin: %s by %s, category %s\n", types[0]->name.toRawUTF8(), types[0]->manufacturerName.toRawUTF8(), types[0]->category.toRawUTF8());
+    CHECK (types[0]->manufacturerName == "McEastlandAudio", "made by McEastlandAudio");
 
     for (double sr : { 44100.0, 48000.0, 96000.0 })
     {

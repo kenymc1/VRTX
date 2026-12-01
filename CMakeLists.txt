@@ -35,7 +35,7 @@ if(CKT_BUILD_PLUGIN)
 
     juce_add_plugin(CKT
         PRODUCT_NAME "CKT"
-        COMPANY_NAME "McEastland Media Group"
+        COMPANY_NAME "McEastlandAudio"
         BUNDLE_ID com.mceastlandmedia.ckt
         ICON_BIG Resources/icon/ckt-icon-1024.png
         ICON_SMALL Resources/icon/ckt-icon-256.png
@@ -57,7 +57,8 @@ if(CKT_BUILD_PLUGIN)
         Resources/fonts/Inter-Medium.otf
         Resources/fonts/Inter-Bold.otf
         Resources/fonts/Inter-ExtraBold.otf
-        Resources/fonts/InterDisplay-Black.otf)
+        Resources/fonts/InterDisplay-Black.otf
+        Resources/fonts/Inter-Light.otf)
 
     target_sources(CKT PRIVATE
         ${CKT_DSP_SOURCES}

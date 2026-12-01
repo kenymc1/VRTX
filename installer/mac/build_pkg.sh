@@ -43,7 +43,7 @@ cat > "$OUT/distribution.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>CKT ${VERSION}</title>
-  <organization>com.mceastlandmedia</organization>
+  <organization>com.mceastlandaudio</organization>
   <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
   <os-version min="11.0"/>
   <choices-outline>

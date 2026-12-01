@@ -40,7 +40,7 @@ if ($LASTEXITCODE -ne 0) { Fail "the build failed (see the messages above)." }
 $art = Join-Path $root "build-win\CKT_artefacts\Release"
 Step "Installing"
 $vst3Dir = Join-Path ${env:CommonProgramFiles} "VST3"
-$appDir  = Join-Path $env:ProgramFiles "McEastland Media Group\CKT"
+$appDir  = Join-Path $env:ProgramFiles "McEastlandAudio\CKT"
 New-Item -ItemType Directory -Force -Path $vst3Dir, $appDir | Out-Null
 Remove-Item -Recurse -Force (Join-Path $vst3Dir "CKT.vst3") -ErrorAction SilentlyContinue
 Copy-Item -Recurse (Join-Path $art "VST3\CKT.vst3") $vst3Dir
@@ -53,6 +53,6 @@ CKT is installed:
   App:  $appDir\CKT.exe
 
 In Ableton Live: Options > Preferences > Plug-Ins > turn on "Use VST3 Plug-in System Folders", then click Rescan.
-CKT appears under Plug-Ins > VST3 > McEastland Media Group.
+CKT appears under Plug-Ins > VST3 > McEastlandAudio.
 "@ -ForegroundColor Green
 Read-Host "`nPress Enter to close"

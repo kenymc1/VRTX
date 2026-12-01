@@ -49,7 +49,7 @@ public:
     juce::Font getPopupMenuFont() override;
     void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
 
-    enum class Weight { regular, medium, bold, extraBold, displayBlack };
+    enum class Weight { regular, medium, bold, extraBold, displayBlack, light };
     /** Inter (embedded) at a given point height, with optional letter spacing in points. */
     static juce::Font inter (Weight w, float size, float tracking = 0.0f);
     static juce::Typeface::Ptr typeface (Weight w);
@@ -64,4 +64,6 @@ void drawPanel (juce::Graphics&, juce::Rectangle<float> r, const Theme* tint = n
 void drawGlow (juce::Graphics&, juce::Rectangle<float> r, juce::Colour c, float radius, float spread, float strength = 1.0f);
 /** The CKT logo: the name in heavy italic, violet to rose, with a swoosh arrow. Drawn in a 210 x 60 box. */
 void drawLogo (juce::Graphics&, juce::Rectangle<float> r);
+/** The McEastlandAudio name (McEastland bold, Audio light, one word) with level bars on each side, centred on cx, in CKT's violet. */
+void drawCompanyLogo (juce::Graphics&, float cx, float cy, float height);
 } // namespace ckt::ui

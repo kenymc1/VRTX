@@ -13,8 +13,8 @@
 AppId={{C6D7513A-5C99-4E26-93B9-5A40D5E1F512}
 AppName=CKT
 AppVersion={#MyVersion}
-AppPublisher=McEastland Media Group
-DefaultDirName={autopf}\McEastland Media Group\CKT
+AppPublisher=McEastlandAudio
+DefaultDirName={autopf}\McEastlandAudio\CKT
 DefaultGroupName=CKT
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible

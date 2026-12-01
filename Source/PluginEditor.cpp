@@ -175,10 +175,6 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
     }
 
     // footer
-    g.setColour (col::faint.brighter (0.15f));
-    g.setFont (LnF::inter (LnF::Weight::bold, 8.0f, 3.0f));
-    g.drawText ("McEASTLAND MEDIA GROUP", juce::Rectangle<float> (0, 664, W, 20), juce::Justification::centred);
-    g.setColour (col::violet().acc.withAlpha (0.35f));
-    g.fillRect (W * 0.5f - 20.0f, 686.0f, 40.0f, 1.0f);
+    drawCompanyLogo (g, W * 0.5f, 674.0f, 9.5f);
     juce::ignoreUnused (H);
 }

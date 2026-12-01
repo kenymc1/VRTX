@@ -240,13 +240,27 @@ void CktAudioProcessor::redo()
 }
 
 //==============================================================================
-juce::File CktAudioProcessor::presetFolder()
+static juce::File presetFolderFor (const juce::String& company)
 {
    #if JUCE_MAC
-    return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Presets/McEastland Media Group/CKT");
+    return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Presets/" + company + "/CKT");
    #else
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("McEastland Media Group/CKT/Presets");
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (company + "/CKT/Presets");
    #endif
+}
+
+juce::File CktAudioProcessor::presetFolder()
+{
+    const auto folder = presetFolderFor ("McEastlandAudio");
+    // presets saved before the McEastlandAudio name came in are copied across once
+    const auto old = presetFolderFor ("McEastland Media Group");
+    if (! folder.isDirectory() && old.isDirectory())
+    {
+        folder.createDirectory();
+        for (const auto& f : old.findChildFiles (juce::File::findFiles, false, "*.cktpreset"))
+            f.copyFileTo (folder.getChildFile (f.getFileName()));
+    }
+    return folder;
 }
 
 void CktAudioProcessor::refreshUserPresets()
