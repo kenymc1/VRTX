@@ -26,6 +26,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=CKT
+UninstallDisplayIcon={app}\CKT.exe
 
 [Types]
 Name: "full"; Description: "VST3 plugin and standalone app"

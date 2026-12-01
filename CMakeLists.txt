@@ -37,6 +37,8 @@ if(CKT_BUILD_PLUGIN)
         PRODUCT_NAME "CKT"
         COMPANY_NAME "McEastland Media Group"
         BUNDLE_ID com.mceastlandmedia.ckt
+        ICON_BIG Resources/icon/ckt-icon-1024.png
+        ICON_SMALL Resources/icon/ckt-icon-256.png
         PLUGIN_MANUFACTURER_CODE McEm
         PLUGIN_CODE Ckt1
         FORMATS ${CKT_FORMATS}
@@ -104,6 +106,13 @@ if(CKT_BUILD_TESTS)
         target_compile_definitions(CktHostTest PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
         target_link_libraries(CktHostTest PRIVATE juce::juce_audio_processors juce::juce_gui_basics
             juce::juce_recommended_config_flags)
+
+        # Draws the app icon from the logo code (Resources/icon is made with it).
+        juce_add_console_app(CktIconRender PRODUCT_NAME "CktIconRender")
+        target_sources(CktIconRender PRIVATE Tests/IconRender.cpp Source/gui/CktLookAndFeel.cpp)
+        target_include_directories(CktIconRender PRIVATE Source)
+        target_compile_definitions(CktIconRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(CktIconRender PRIVATE CktFonts juce::juce_gui_basics juce::juce_recommended_config_flags)
 
         # Opens CKT in a window with a drum loop playing, to look at the screen without a DAW.
         juce_add_console_app(CktUiPreview PRODUCT_NAME "CktUiPreview")

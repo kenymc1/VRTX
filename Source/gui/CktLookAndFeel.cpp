@@ -194,4 +194,42 @@ void CktLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, i
     juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths (s, 280.0f);
     tl.draw (g, r.reduced (10.0f, 7.0f));
 }
+void drawLogo (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    // "CKT" in heavy italic, violet to rose, with a swoosh arrow running under it
+    juce::GlyphArrangement ga;
+    const auto f = CktLookAndFeel::inter (CktLookAndFeel::Weight::displayBlack, 44.0f, 1.0f);
+    ga.addLineOfText (f, "CKT", 0.0f, 0.0f);
+    juce::Path text;
+    ga.createPath (text);
+    const auto b = text.getBounds();
+    text.applyTransform (juce::AffineTransform::translation (-b.getX(), -b.getY())
+                            .sheared (-0.18f, 0.0f)
+                            .translated (r.getX() + 10.0f, r.getY() + 8.0f));
+    const auto tb = text.getBounds();
+
+    juce::Path swoosh;
+    swoosh.startNewSubPath (r.getX(), tb.getBottom() + 8.0f);
+    swoosh.cubicTo (r.getX() + 60.0f, tb.getBottom() + 14.0f, tb.getRight() + 10.0f, tb.getBottom() + 6.0f, tb.getRight() + 52.0f, tb.getY() + 6.0f);
+    const auto tip = swoosh.getCurrentPosition();
+    juce::ColourGradient sg (col::ice().acc.withAlpha (0.2f), r.getX(), 0, col::rose().acc, tip.x, 0, false);
+    sg.addColour (0.5, col::violet().acc);
+    g.setGradientFill (sg);
+    g.strokePath (swoosh, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    juce::Path head;
+    head.addTriangle (tip.x + 6.0f, tip.y - 6.0f, tip.x - 9.0f, tip.y - 3.0f, tip.x - 1.0f, tip.y + 9.0f);
+    g.setColour (col::rose().acc);
+    g.fillPath (head);
+
+    for (int i = 3; i > 0; --i)
+    {
+        g.setColour (col::violet().acc.withAlpha (0.07f));
+        g.strokePath (text, juce::PathStrokeType ((float) i * 3.0f));
+    }
+    juce::ColourGradient tg (col::violet().hi, tb.getX(), tb.getY(), col::rose().acc, tb.getRight(), tb.getBottom(), false);
+    tg.addColour (0.55, col::violet().acc);
+    g.setGradientFill (tg);
+    g.fillPath (text);
+}
+
 } // namespace ckt::ui

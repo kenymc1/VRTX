@@ -30,7 +30,6 @@ private:
     };
 
     void paintBoard (juce::Graphics&);
-    void paintLogo (juce::Graphics&, juce::Rectangle<float>);
     void timerCallback() override;
     void selectSlot (int s);
     juce::String hoverText() const;

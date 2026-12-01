@@ -62,4 +62,6 @@ void drawSpaced (juce::Graphics&, const juce::String& text, juce::Rectangle<floa
 void drawPanel (juce::Graphics&, juce::Rectangle<float> r, const Theme* tint = nullptr, float radius = 9.0f);
 /** A soft glow around a rounded rectangle. */
 void drawGlow (juce::Graphics&, juce::Rectangle<float> r, juce::Colour c, float radius, float spread, float strength = 1.0f);
+/** The CKT logo: the name in heavy italic, violet to rose, with a swoosh arrow. Drawn in a 210 x 60 box. */
+void drawLogo (juce::Graphics&, juce::Rectangle<float> r);
 } // namespace ckt::ui
