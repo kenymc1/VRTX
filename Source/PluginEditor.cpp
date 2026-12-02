@@ -34,6 +34,15 @@ CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
     slotEditor.setBounds (16, 246, 284, 274);
     perform.setBounds (16, 528, 968, 78);
 
+    // the VRTX logo opens About: the version, and how to use VRTX with a MIDI controller
+    logoHotspot.setTooltip ("About VRTX: the version, and how to use VRTX with a MIDI controller.");
+    logoHotspot.onClick = [this] { if (about != nullptr) about->show(); };
+    logoHotspot.setBounds (16, 6, 224, 66);
+    board.addAndMakeVisible (logoHotspot);
+    about = std::make_unique<mcea::AboutSplash> (makeAboutInfo());
+    about->setBounds (0, 0, designW, designH);
+    board.addChildComponent (*about);
+
     setResizable (true, true);
     setResizeLimits (designW * 6 / 10, designH * 6 / 10, designW * 2, designH * 2);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) designW / designH);
@@ -57,6 +66,36 @@ void CktAudioProcessorEditor::resized()
 }
 
 void CktAudioProcessorEditor::paint (juce::Graphics& g) { g.fillAll (col::bg); }
+
+mcea::AboutInfo CktAudioProcessorEditor::makeAboutInfo()
+{
+    mcea::AboutInfo i;
+    i.name = "VRTX";
+    i.tagline = "Performance multi-FX";
+    i.version = JucePlugin_VersionString;
+    i.drawLogo = [] (juce::Graphics& g, juce::Rectangle<float> box)
+    {
+        drawLogo (g, { box.getCentreX() - 105.0f, box.getCentreY() - 32.0f, 210.0f, 60.0f }, "VRTX");
+    };
+    juce::StringArray eight;
+    for (size_t k = 0; k < 8 && k < paramDefs().size(); ++k) eight.add (paramDefs()[k].name);
+    i.tips = mcea::standardMidiTips ("VRTX", eight,
+        "Right-click any control and pick MIDI Learn, then turn a knob, fader or button on your controller.",
+        "Right-click a control and pick Forget MIDI to let go of its knob.");
+    auto& s = i.style;
+    s.card = col::panel; s.edge = col::edge.brighter (0.3f);
+    s.ink = col::text; s.label = col::text.withAlpha (0.72f); s.muted = col::dim;
+    s.heading = col::violet().hi; s.accentLo = col::violet().lo; s.accentHi = col::rose().acc;
+    s.font = [] (mcea::AboutWeight w, float size, float tracking)
+    {
+        using Wt = LnF::Weight;
+        const Wt cw = w == mcea::AboutWeight::regular ? Wt::regular : w == mcea::AboutWeight::medium ? Wt::medium
+                    : w == mcea::AboutWeight::bold ? Wt::bold : Wt::extraBold;
+        return LnF::inter (cw, size, tracking);
+    };
+    s.drawCompanyLogo = [] (juce::Graphics& g, float cx, float cy) { drawCompanyLogo (g, cx, cy, 9.5f); };
+    return i;
+}
 
 void CktAudioProcessorEditor::selectSlot (int s)
 {

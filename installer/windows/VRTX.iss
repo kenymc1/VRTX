@@ -1,8 +1,8 @@
 ; Inno Setup script for VRTX (Windows 10/11, 64-bit).
-; Build: iscc /DMyVersion=0.2.0 /DBuildDir=C:\path\to\build installer\windows\VRTX.iss
+; Build: iscc /DMyVersion=0.2.1 /DBuildDir=C:\path\to\build installer\windows\VRTX.iss
 
 #ifndef MyVersion
-  #define MyVersion "0.2.0"
+  #define MyVersion "0.2.1"
 #endif
 #ifndef BuildDir
   #define BuildDir "..\..\build"

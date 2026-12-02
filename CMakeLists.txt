@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(CKT VERSION 0.2.0 LANGUAGES C CXX)
+project(CKT VERSION 0.2.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -69,7 +69,8 @@ if(CKT_BUILD_PLUGIN)
         Source/gui/TopDisplay.cpp
         Source/gui/Ring.cpp
         Source/gui/Panels.cpp
-        Source/gui/PresetBar.cpp)
+        Source/gui/PresetBar.cpp
+        Source/gui/AboutSplash.cpp)
 
     target_include_directories(VRTX PRIVATE Source)
 
@@ -107,6 +108,15 @@ if(CKT_BUILD_TESTS)
         target_compile_definitions(CktHostTest PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
         target_link_libraries(CktHostTest PRIVATE juce::juce_audio_processors juce::juce_gui_basics
             juce::juce_recommended_config_flags)
+
+        # Opens VRTX's own window and checks the About splash: the logo opens it, Esc or a click closes it. Linux only.
+        if(NOT APPLE AND NOT WIN32)
+            juce_add_console_app(CktAboutTest PRODUCT_NAME "CktAboutTest")
+            target_sources(CktAboutTest PRIVATE Tests/AboutTest.cpp)
+            target_include_directories(CktAboutTest PRIVATE Source $<TARGET_PROPERTY:VRTX,INCLUDE_DIRECTORIES>)
+            target_compile_definitions(CktAboutTest PRIVATE $<TARGET_PROPERTY:VRTX,COMPILE_DEFINITIONS> ABOUT_PROCESSOR=CktAudioProcessor)
+            target_link_libraries(CktAboutTest PRIVATE VRTX CktFonts juce::juce_recommended_config_flags)
+        endif()
 
         # Draws the app icon from the logo code (Resources/icon is made with it).
         juce_add_console_app(CktIconRender PRODUCT_NAME "CktIconRender")

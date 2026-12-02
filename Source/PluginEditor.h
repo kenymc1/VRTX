@@ -6,6 +6,7 @@
 #include "gui/Ring.h"
 #include "gui/Panels.h"
 #include "gui/PresetBar.h"
+#include "gui/AboutSplash.h"
 
 /** VRTX's window. Everything sits on a 1000 x 700 board that scales with the window. */
 class CktAudioProcessorEditor final : public juce::AudioProcessorEditor,
@@ -33,6 +34,7 @@ private:
     void timerCallback() override;
     void selectSlot (int s);
     juce::String hoverText() const;
+    mcea::AboutInfo makeAboutInfo();
 
     CktAudioProcessor& proc;
     ckt::ui::CktLookAndFeel lnf;
@@ -44,6 +46,8 @@ private:
     ckt::ui::MasterPanel master;
     ckt::ui::SlotEditor slotEditor;
     ckt::ui::PerformPanel perform;
+    mcea::LogoHotspot logoHotspot;
+    std::unique_ptr<mcea::AboutSplash> about;
 
     int selected = -1;
     int seenLearn = 0;
