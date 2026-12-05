@@ -4,7 +4,8 @@
 #include "ParamDefs.h"
 
 class CktAudioProcessor final : public juce::AudioProcessor,
-                                private juce::AudioProcessorParameter::Listener
+                                private juce::AudioProcessorParameter::Listener,
+                                private juce::Timer
 {
 public:
     CktAudioProcessor();
@@ -88,6 +89,31 @@ public:
     /** True for the pads and GO: played live, never stored in presets, snapshots or undo. */
     static bool isPerform (const std::string& id);
 
+    // ---- playing live, so the host records it as automation
+    /** Moves a parameter the way a hand on a controller does: the host sees a touch (begin, move, end),
+        so Live, Logic and Reason write it as automation while you record. A pad's touch stays open while it is on.
+        Message thread only. */
+    void touchParam (const std::string& id, float value01);
+    /** A pad: on while held (or latched). */
+    void setPad (int pad, bool on) { touchParam (std::string ("pad_") + ckt::padKey (pad), on ? 1.0f : 0.0f); }
+    /** Ends every open touch (the host stops writing). */
+    void releaseTouches();
+
+    // ---- MACROS: four knobs, each turning up to eight knobs by its own depth
+    struct MacroTarget { std::string id; float depth; int slot; };
+    static bool canAssignToMacro (const std::string& id);
+    std::vector<MacroTarget> macroTargets (int macro) const;
+    /** Which macro moves this knob, or -1. */
+    int macroOf (const std::string& id) const;
+    bool assignMacro (int macro, const std::string& id, float depth = 0.5f);
+    void unassignMacro (const std::string& id);
+    void setMacroDepth (int macro, int slot, float depth);
+    void resetMacros();
+    /** Goes up each time an assignment changes, so the screen redraws. */
+    int macroSerial() const { return macroChanges.load(); }
+    /** A knob's value with the macros added, as the sound hears it (plain units). */
+    float modulatedPlain (const std::string& id) const;
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     ckt::EngineParams readParams() const;
@@ -102,6 +128,12 @@ private:
     void handleMidi (const juce::MidiBuffer&);
     juce::ValueTree midiMapTree() const;
     void loadMidiMap (const juce::ValueTree&);
+
+    juce::ValueTree macroTree() const;
+    void loadMacroTree (const juce::ValueTree&);
+    void timerCallback() override;
+    void beginTouch (int index);
+    void endTouch (int index);
 
     void parameterValueChanged (int, float) override {}
     void parameterGestureChanged (int index, bool starting) override;
@@ -122,6 +154,22 @@ private:
     static constexpr int numCcSlots = 16 * 128;   // channel x controller, holding a parameter index or -1
     std::array<std::atomic<int>, numCcSlots> ccMap;
     std::atomic<int> learnParam { -1 }, lastLearnedParam { -1 }, learnSerial { 0 };
+
+    // moves made from MIDI on the audio thread, handed to the message thread so the host gets a proper touch
+    struct LiveMove { int index; float value; };
+    juce::AbstractFifo liveFifo { 1024 };
+    std::array<LiveMove, 1024> liveMoves {};
+    void pushLiveMove (int index, float value);
+    std::vector<char> touchOpen;          // message thread: a touch is open on this parameter
+    std::vector<juce::uint32> lastTouch;  // message thread: when it last moved
+    bool inLiveTouch = false;             // the touch comes from playing, so it doesn't fill undo
+
+    struct MacroSlot { std::atomic<int> param { -1 }; std::atomic<float> depth { 0.0f }; };
+    std::array<std::array<MacroSlot, ckt::kMacroSlots>, ckt::kNumMacros> macros;
+    std::atomic<int> macroChanges { 0 };
+    std::vector<std::atomic<float>*> rawByIndex;
+    std::unordered_map<std::string, int> indexOf;
+    mutable std::vector<float> scratch, scratchOff;   // audio thread: values with the macros added
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CktAudioProcessor)
 };

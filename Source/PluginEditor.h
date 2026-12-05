@@ -8,7 +8,7 @@
 #include "gui/PresetBar.h"
 #include "gui/AboutSplash.h"
 
-/** VRTX's window. Everything sits on a 1000 x 700 board that scales with the window. */
+/** VRTX's window. Everything sits on a 1000 x 770 board that scales with the window. */
 class CktAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                       public juce::DragAndDropContainer,
                                       private juce::Timer
@@ -19,7 +19,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int designW = 1000, designH = 700;
+    static constexpr int designW = 1000, designH = 770;
 
 private:
     class Board final : public juce::Component
@@ -45,6 +45,7 @@ private:
     ckt::ui::RingPanel ring;
     ckt::ui::MasterPanel master;
     ckt::ui::SlotEditor slotEditor;
+    ckt::ui::MacroPanel macros;
     ckt::ui::PerformPanel perform;
     mcea::LogoHotspot logoHotspot;
     std::unique_ptr<mcea::AboutSplash> about;

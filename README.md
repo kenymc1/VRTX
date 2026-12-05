@@ -7,6 +7,7 @@ A performance multi-FX plugin by McEastlandAudio, in the same family as HITT, TO
 - **The FX ring:** turn the big dial and six effects come in around the ring: FILTER, ECHO, WASH, CRUSH, PHASE and GATE. Click a slot to edit it on the left, drag a slot onto another to change the order.
 - **PERFORM pads:** STUTTER, HALF-TIME, TAPE STOP and REVERSE, held or latched, landing on the beat.
 - **MASTER:** MIX, LO CUT, HI CUT, DUCK and TAILS for everything after the ring.
+- **MACROS:** four knobs, each turning up to eight knobs at once. Right-click any knob and pick **Assign to Macro**, then drag its row in the MACROS strip to set how far it goes (right of centre turns it up, left turns it down).
 
 Colours follow the effect: FILTER and PHASE glow cyan, ECHO and WASH violet, CRUSH, GATE and the pads rose.
 
@@ -17,6 +18,18 @@ VST3 and standalone on Mac and Windows, Audio Unit on Mac. Every control can be 
 - **Eight knobs ready to go:** the first eight parameters are DIAL, MIX and the six slot amounts (Filter, Echo, Wash, Crush, Phase, Gate Amount). A controller that follows the selected device in Live, like a keyboard's eight knobs, lands on those first.
 - **MIDI learn:** right-click (Ctrl-click on a Mac trackpad) any knob, switch, chip, pad, ring slot or the big dial, choose **MIDI Learn**, then move a knob, fader or button on your controller. **Forget MIDI** in the same menu clears it. What you learn is saved with your Live set.
 - **Pads from keys:** notes C1, C#1, D1 and D#1 (36 to 39) play STUTTER, HALF-TIME, TAPE STOP and REVERSE on any MIDI channel. Held keys hold the pad; with LATCH on, a key turns it on and the next press turns it off.
+
+- **Macros:** MIDI learn a macro knob to sweep everything on it from one controller knob.
+
+## Record a performance in Live
+
+Pads, the big dial, the macros and every knob record as automation, whether you play them with the mouse, keys or a learned controller knob. VRTX sends each move to Live as a touch, the same way dragging a knob does: a pad's touch lasts as long as it plays, and a knob's touch ends a moment after you stop turning it.
+
+1. Put VRTX on your track. To play it from keys, make a MIDI track, set its **MIDI To** to that track and VRTX, and set its **Monitor** to **In**.
+2. Turn on **Automation Arm** and press **Record** in the Arrangement.
+3. Play the pads and turn the dial. Stop, go back and press play: the moves play back.
+
+Record either the automation or the notes, not both: if the MIDI track is armed too, Live records the notes as a clip as well, and the pads get played twice. To record the notes instead, arm the MIDI track and leave Automation Arm off.
 
 MIDI learn and the pad notes work in the VST3 and the standalone app. The Audio Unit stays a plain effect, so in Logic use Logic's own controller assignments.
 

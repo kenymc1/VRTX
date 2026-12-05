@@ -11,12 +11,13 @@ CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
       ring (p, [this] (int s) { selectSlot (s); }),
       master (p),
       slotEditor (p),
+      macros (p),
       perform (p)
 {
     setLookAndFeel (&lnf);
     board.setLookAndFeel (&lnf);
     addAndMakeVisible (board);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &input, &output, &presetBar, &display, &slotEditor, &ring, &master, &perform })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &input, &output, &presetBar, &display, &slotEditor, &ring, &master, &macros, &perform })
         board.addAndMakeVisible (c);
 
     auto gainText = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
@@ -28,11 +29,12 @@ CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
     input.setBounds (862, 6, 52, 66);
     output.setBounds (928, 6, 52, 66);
     presetBar.setBounds (16, 82, 968, 24);
-    display.setBounds (16, 114, 968, 124);
-    ring.setBounds (310, 246, 380, 274);
-    master.setBounds (700, 246, 284, 274);
-    slotEditor.setBounds (16, 246, 284, 274);
-    perform.setBounds (16, 528, 968, 78);
+    display.setBounds (16, 114, 968, 104);
+    ring.setBounds (310, 226, 380, 274);
+    master.setBounds (700, 226, 284, 274);
+    slotEditor.setBounds (16, 226, 284, 274);
+    macros.setBounds (16, 508, 968, 86);
+    perform.setBounds (16, 602, 968, 78);
 
     // the VRTX logo opens About: the version, and how to use VRTX with a MIDI controller
     logoHotspot.setTooltip ("About VRTX: the version, and how to use VRTX with a MIDI controller.");
@@ -124,6 +126,7 @@ void CktAudioProcessorEditor::timerCallback()
     display.refresh();
     ring.refresh();
     perform.refresh();
+    macros.refresh();
 
     auto& e = proc.getEngine();
     juce::String t1 = juce::String (e.bpm.load(), 1) + " BPM";
@@ -145,7 +148,7 @@ void CktAudioProcessorEditor::timerCallback()
     {
         tempoText = t1; tempoSub = t2; info = i;
         board.repaint (juce::Rectangle<int> (720, 16, 124, 46));
-        board.repaint (juce::Rectangle<int> (16, 614, 968, 28));
+        board.repaint (juce::Rectangle<int> (16, 688, 968, 28));
     }
 }
 
@@ -198,7 +201,7 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
 
     // info bar
     {
-        auto r = juce::Rectangle<float> (16, 614, 968, 28);
+        auto r = juce::Rectangle<float> (16, 688, 968, 28);
         g.setColour (col::panel.withAlpha (0.8f));
         g.fillRoundedRectangle (r, 6.0f);
         g.setColour (col::edge);
@@ -211,6 +214,6 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
     }
 
     // footer
-    drawCompanyLogo (g, W * 0.5f, 674.0f, 9.5f);
+    drawCompanyLogo (g, W * 0.5f, 744.0f, 9.5f);
     juce::ignoreUnused (H);
 }

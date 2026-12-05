@@ -47,8 +47,8 @@ void TopDisplay::paint (juce::Graphics& g)
     g.setColour (col::dim);
     g.setFont (LnF::inter (LnF::Weight::regular, 8.0f));
     g.drawText ("a live picture of everything VRTX plays", juce::Rectangle<float> (80, 6, 260, 14), juce::Justification::centredLeft);
-    paintSpectrum (g, juce::Rectangle<float> (18, 24, 766, 86));
-    paintMeters (g, juce::Rectangle<float> (796, 6, 166, 112));
+    paintSpectrum (g, juce::Rectangle<float> (18, 24, 766, 70));
+    paintMeters (g, juce::Rectangle<float> (796, 4, 166, 96));
 }
 
 void TopDisplay::paintSpectrum (juce::Graphics& g, juce::Rectangle<float> r)
@@ -92,7 +92,7 @@ void TopDisplay::paintMeters (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawVerticalLine ((int) r.getX(), r.getY(), r.getBottom());
     const float top = r.getY() + 6.0f, bottom = r.getBottom() - 14.0f;
     auto yFor = [&] (float db) { return bottom - (bottom - top) * juce::jlimit (0.0f, 1.0f, (db + 54.0f) / 54.0f); };
-    const int segs = 22;
+    const int segs = 18;
     const float segH = (bottom - top) / segs;
     auto column = [&] (float x, int i)
     {

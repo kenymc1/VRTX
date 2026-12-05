@@ -70,4 +70,33 @@ private:
     ParamToggle latch;
     ChoiceButton quant;
 };
+/** MACROS: four knobs, each turning up to eight knobs at once by its own depth. */
+class MacroPanel final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit MacroPanel (CktAudioProcessor& p);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void refresh();
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    juce::String getTooltip() override;
+    static constexpr float cardX0 = 136.0f, cardW = 198.0f, cardGap = 8.0f, cardY = 6.0f, cardH = 74.0f;
+    /** Where one assigned knob's row sits on the panel. */
+    static juce::Rectangle<float> rowBox (int macro, int row);
+private:
+    struct Row { std::string id; float depth = 0.0f; int slot = -1; };
+    bool hit (juce::Point<float> pos, int& macro, int& row) const;
+    CktAudioProcessor& proc;
+    juce::OwnedArray<Knob> knobs;
+    std::array<std::vector<Row>, kNumMacros> rows;
+    std::array<float, kNumMacros> shownVal {};
+    int seenSerial = -1;
+    int dragMacro = -1, dragRow = -1, hoverMacro = -1, hoverRow = -1;
+    float dragStart = 0.0f;
+};
 } // namespace ckt::ui

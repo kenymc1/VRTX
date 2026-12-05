@@ -56,6 +56,19 @@ static juce::MemoryBlock withPluginXml (const juce::MemoryBlock& hostState, cons
 
 static void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 
+// what a DAW sees: touches (begin and end edit) and the moves inside them, which is what it records as automation
+struct TouchSpy final : juce::AudioProcessorParameter::Listener
+{
+    explicit TouchSpy (juce::AudioProcessorParameter& p) : param (p) { param.addListener (this); }
+    ~TouchSpy() override { param.removeListener (this); }
+    void parameterValueChanged (int, float v) override { if (open) { ++moves; last = v; } }
+    void parameterGestureChanged (int, bool starting) override { if (starting) { ++begins; open = true; } else { ++ends; open = false; } }
+    juce::AudioProcessorParameter& param;
+    int begins = 0, ends = 0, moves = 0;
+    bool open = false;
+    float last = -1.0f;
+};
+
 int main (int argc, char** argv)
 {
     if (argc < 2) { std::printf ("usage: CktHostTest VRTX.vst3\n"); return 2; }
@@ -212,6 +225,18 @@ int main (int argc, char** argv)
                     CHECK (latched > 0.5f && unlatched < 0.5f, "with LATCH on, C1 turns STUTTER on, then off (%g then %g)", latched, unlatched);
                     latch->setValueNotifyingHost (0.0f); pump (50);
 
+                    // recording: a key held on C1 reaches the DAW as one touch for the whole hold, so Live writes it as automation
+                    {
+                        TouchSpy spy (*stutter);
+                        run (on);
+                        pump (300);
+                        const bool openWhileHeld = spy.open && spy.begins == 1 && spy.last > 0.5f;
+                        run (off);
+                        pump (100);
+                        CHECK (openWhileHeld && ! spy.open && spy.ends == 1 && spy.last < 0.5f,
+                               "a held key reaches the DAW as one touch (begin, on ... off, end) it can record (%d begin, %d end)", spy.begins, spy.ends);
+                    }
+
                     // a set saved with CC 21 on channel 1 mapped to Echo Amount
                     juce::MemoryBlock st; inst->getStateInformation (st);
                     auto xml = pluginXml (st);
@@ -225,9 +250,13 @@ int main (int argc, char** argv)
                     juce::MidiBuffer low;  low.addEvent (juce::MidiMessage::controllerEvent (1, 21, 0), 0);
                     juce::MidiBuffer high; high.addEvent (juce::MidiMessage::controllerEvent (1, 21, 127), 0);
                     juce::MidiBuffer mid;  mid.addEvent (juce::MidiMessage::controllerEvent (1, 21, 64), 0);
+                    TouchSpy echoSpy (*echo);
                     run (low); const float e0 = echo->getValue();
                     run (high); const float e1 = echo->getValue();
                     run (mid); const float e2 = echo->getValue();
+                    pump (600);
+                    CHECK (echoSpy.begins >= 1 && echoSpy.begins == echoSpy.ends && echoSpy.moves >= 3,
+                           "turning the learned knob reaches the DAW inside a touch it can record (%d touches, %d moves)", echoSpy.begins, echoSpy.moves);
                     CHECK (e0 < 0.01f && e1 > 0.99f && std::abs (e2 - 64.0f / 127.0f) < 0.01f, "a learned CC 21 moves Echo Amount (%g, %g, %g)", e0, e1, e2);
                     juce::MidiBuffer other; other.addEvent (juce::MidiMessage::controllerEvent (2, 21, 0), 0);
                     run (other);

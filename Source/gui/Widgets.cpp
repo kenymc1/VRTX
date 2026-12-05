@@ -35,6 +35,17 @@ void showMidiMenu (juce::Component& from, const std::string& paramId)
     for (int k = 0; k < kNumPads; ++k)
         if (paramId == std::string ("pad_") + padKey (k))
             m.addItem (-1, "Also plays from MIDI note " + juce::MidiMessage::getMidiNoteName (CktAudioProcessor::padNoteBase + k, true, true, 3), false, false);
+    if (CktAudioProcessor::canAssignToMacro (paramId))
+    {
+        const int now = proc->macroOf (paramId);
+        m.addSeparator();
+        for (int k = 0; k < kNumMacros; ++k)
+        {
+            const bool full = (int) proc->macroTargets (k).size() >= kMacroSlots && now != k;
+            m.addItem (10 + k, "Assign to Macro " + juce::String (k + 1) + (full ? " (full)" : ""), ! full, now == k);
+        }
+        if (now >= 0) m.addItem (20, "Remove from Macro " + juce::String (now + 1));
+    }
 
     juce::Component::SafePointer<juce::AudioProcessorEditor> safe (ed);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from), [safe, proc, paramId] (int r)
@@ -43,6 +54,8 @@ void showMidiMenu (juce::Component& from, const std::string& paramId)
         if (r == 1) proc->startMidiLearn (paramId);
         else if (r == 2) proc->forgetMidi (paramId);
         else if (r == 3) proc->cancelMidiLearn();
+        else if (r >= 10 && r < 10 + kNumMacros) proc->assignMacro (r - 10, paramId);
+        else if (r == 20) proc->unassignMacro (paramId);
     });
 }
 
@@ -72,7 +85,7 @@ void LearnButton::mouseUp (const juce::MouseEvent& e)
 
 // ============================================================================ Knob
 Knob::Knob (APVTS& s, const std::string& paramId, const Theme& theme, juce::String t)
-    : id (paramId), title (t.isNotEmpty() ? t : juce::String (def (paramId).name).toUpperCase()), param (s.getParameter (paramId))
+    : id (paramId), title (t.isNotEmpty() ? t : juce::String (def (paramId).name).toUpperCase()), param (s.getParameter (paramId)), state (s)
 {
     slider.learnId = paramId;
     slider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
@@ -87,6 +100,7 @@ Knob::Knob (APVTS& s, const std::string& paramId, const Theme& theme, juce::Stri
     setTheme (theme);
     setTooltip (def (paramId).tip);
     slider.setTooltip (def (paramId).tip);
+    startTimerHz (15);
 }
 
 void Knob::setTheme (const Theme& t)
@@ -122,6 +136,41 @@ void Knob::paint (juce::Graphics& g)
         g.setFont (LnF::inter (LnF::Weight::medium, valueSize));
         g.drawText (format ? format (v) : param->getCurrentValueAsText(), r.removeFromBottom ((float) valueH), juce::Justification::centred, false);
     }
+}
+
+void Knob::paintOverChildren (juce::Graphics& g)
+{
+    if (auto* proc = dynamic_cast<CktAudioProcessor*> (&state.processor))
+    {
+        const int m = proc->macroOf (id);
+        if (m >= 0)
+        {
+            // a small tag says which macro turns this knob, and a dot on the knob shows where it has pushed it
+            const auto sb = slider.getBounds().toFloat();
+            g.setColour (col::violet().hi);
+            g.setFont (LnF::inter (LnF::Weight::extraBold, 7.0f, 0.4f));
+            g.drawText ("M" + juce::String (m + 1), juce::Rectangle<float> (sb.getRight() - 6.0f, sb.getY() - 2.0f, 14.0f, 9.0f), juce::Justification::centredLeft, false);
+            const float mod = param->convertTo0to1 (proc->modulatedPlain (id));
+            if (std::abs (mod - param->getValue()) > 0.004f)
+            {
+                const float a = juce::degreesToRadians (225.0f) + mod * juce::degreesToRadians (270.0f);
+                const float rad = sb.getWidth() * 0.5f - 1.5f;
+                const auto c = sb.getCentre();
+                g.setColour (col::violet().hi);
+                g.fillEllipse (c.x + rad * std::sin (a) - 2.5f, c.y - rad * std::cos (a) - 2.5f, 5.0f, 5.0f);
+            }
+        }
+    }
+}
+
+void Knob::timerCallback()
+{
+    // follow the macros: redraw when the tag or the pushed position changes
+    auto* proc = dynamic_cast<CktAudioProcessor*> (&state.processor);
+    if (proc == nullptr) return;
+    const int m = proc->macroOf (id);
+    const float mod = m >= 0 ? param->convertTo0to1 (proc->modulatedPlain (id)) : -1.0f;
+    if (m != shownMacro || std::abs (mod - shownMod) > 0.002f) { shownMacro = m; shownMod = mod; repaint(); }
 }
 
 // ============================================================================ ParamToggle

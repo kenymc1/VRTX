@@ -8,7 +8,7 @@ using APVTS = juce::AudioProcessorValueTreeState;
 using LnF = CktLookAndFeel;
 const ParamDef& def (const std::string& id);
 
-/** The right-click menu every control shares: MIDI Learn, Forget MIDI, Cancel learning. */
+/** The right-click menu every control shares: MIDI Learn, Forget MIDI, Cancel learning, Assign to Macro. */
 void showMidiMenu (juce::Component& from, const std::string& paramId);
 
 /** A slider that opens the MIDI menu on right-click instead of moving. */
@@ -38,12 +38,13 @@ private:
 };
 
 /** A rotary knob bound to one parameter: title above, value below, glowing in its theme colour. */
-class Knob final : public juce::Component, public juce::SettableTooltipClient
+class Knob final : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     Knob (APVTS& s, const std::string& paramId, const Theme& theme, juce::String title = {});
     void setTheme (const Theme& t);
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
@@ -58,7 +59,11 @@ public:
 private:
     juce::String title;
     juce::RangedAudioParameter* param;
+    APVTS& state;
     std::unique_ptr<APVTS::SliderAttachment> attach;
+    void timerCallback() override;
+    int shownMacro = -1;
+    float shownMod = -1.0f;
 };
 
 /** A switch bound to an on/off parameter. */

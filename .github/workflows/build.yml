@@ -45,6 +45,8 @@ jobs:
         run: xvfb-run -a ./build/CktHostTest_artefacts/$BUILD_TYPE/CktHostTest build/VRTX_artefacts/$BUILD_TYPE/VST3/VRTX.vst3
       - name: The About splash opens from the logo
         run: xvfb-run -a ./build/CktAboutTest_artefacts/$BUILD_TYPE/CktAboutTest
+      - name: MIDI learn, macros and recorded touches
+        run: xvfb-run -a ./build/CktProcessorTest_artefacts/$BUILD_TYPE/CktProcessorTest
       - name: pluginval (third-party plugin validator by Tracktion)
         if: github.event_name == 'workflow_dispatch' && inputs.run_pluginval
         run: |

@@ -127,6 +127,11 @@ inline const std::vector<ParamDef>& paramDefs()
         B ("pad_latch", "Latch", false, "On: a pad stays on after you let go. Click it again to stop.");
         C ("pad_quant", "Quantise", { "Off", "1/16", "1/8", "1/4", "1 Bar" }, 3, "Pads wait for this note before they start, so they land in time.");
 
+        // ---- MACROS: four knobs, each turning up to eight knobs you assign to it (right-click a knob)
+        for (int k = 1; k <= 4; ++k)
+            F ("macro" + std::to_string (k), "Macro " + std::to_string (k), 0, 100, 0, "%",
+               "MACRO " + std::to_string (k) + ": turns every knob you assigned to it at once. Right-click any knob and pick Assign to Macro.");
+
         // The first eight land on a controller's eight knobs in the host's device view
         // (Ableton Live's first macro page, an S49's knobs). Saved sets find parameters by id, so the order is free to change.
         static const char* const firstEight[] = { "dial", "mix", "filter_amount", "echo_amount", "wash_amount", "crush_amount", "phase_amount", "gate_amount" };
@@ -140,6 +145,9 @@ inline const std::vector<ParamDef>& paramDefs()
     }();
     return defs;
 }
+
+constexpr int kNumMacros = 4, kMacroSlots = 8;
+inline bool isMacroId (const std::string& id) { return id.rfind ("macro", 0) == 0; }
 
 inline const ParamDef* findDef (const std::string& id)
 {

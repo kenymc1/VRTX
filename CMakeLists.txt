@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(CKT VERSION 0.2.1 LANGUAGES C CXX)
+project(CKT VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -116,6 +116,15 @@ if(CKT_BUILD_TESTS)
             target_include_directories(CktAboutTest PRIVATE Source $<TARGET_PROPERTY:VRTX,INCLUDE_DIRECTORIES>)
             target_compile_definitions(CktAboutTest PRIVATE $<TARGET_PROPERTY:VRTX,COMPILE_DEFINITIONS> ABOUT_PROCESSOR=CktAudioProcessor)
             target_link_libraries(CktAboutTest PRIVATE VRTX CktFonts juce::juce_recommended_config_flags)
+        endif()
+
+        # Drives the processor itself: MIDI learn start to finish, the macros, and the touches a DAW records. Linux only.
+        if(NOT APPLE AND NOT WIN32)
+            juce_add_console_app(CktProcessorTest PRODUCT_NAME "CktProcessorTest")
+            target_sources(CktProcessorTest PRIVATE Tests/ProcessorTest.cpp)
+            target_include_directories(CktProcessorTest PRIVATE Source $<TARGET_PROPERTY:VRTX,INCLUDE_DIRECTORIES>)
+            target_compile_definitions(CktProcessorTest PRIVATE $<TARGET_PROPERTY:VRTX,COMPILE_DEFINITIONS>)
+            target_link_libraries(CktProcessorTest PRIVATE VRTX CktFonts juce::juce_recommended_config_flags)
         endif()
 
         # Draws the app icon from the logo code (Resources/icon is made with it).

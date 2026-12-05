@@ -183,9 +183,8 @@ Pad::Pad (CktAudioProcessor& p, int i)
 
 void Pad::set (bool v)
 {
-    param->beginChangeGesture();
-    param->setValueNotifyingHost (v ? 1.0f : 0.0f);
-    param->endChangeGesture();
+    // the host sees one touch for as long as the pad plays, so it records the whole hold
+    proc.setPad (pad, v);
 }
 
 void Pad::mouseDown (const juce::MouseEvent& e)
@@ -265,5 +264,193 @@ void PerformPanel::paint (juce::Graphics& g)
     g.setFont (LnF::inter (LnF::Weight::bold, 7.5f, 1.5f));
     g.drawText ("PADS", juce::Rectangle<float> (814, 16, 62, 14), juce::Justification::centred);
     g.drawText ("QUANT", juce::Rectangle<float> (884, 16, 70, 14), juce::Justification::centred);
+}
+// ============================================================================ MACROS
+MacroPanel::MacroPanel (CktAudioProcessor& p) : proc (p)
+{
+    for (int k = 0; k < kNumMacros; ++k)
+    {
+        auto* kn = knobs.add (new Knob (p.apvts, "macro" + std::to_string (k + 1), col::violet(), "MACRO " + juce::String (k + 1)));
+        kn->titleSize = 7.5f; kn->valueSize = 9.5f; kn->titleH = 12; kn->valueH = 13;
+        addAndMakeVisible (kn);
+    }
+    refresh();
+}
+
+juce::Rectangle<float> MacroPanel::rowBox (int k, int r)
+{
+    const float x = cardX0 + (float) k * (cardW + cardGap) + 68.0f + (float) (r / 4) * 63.0f;
+    const float y = cardY + 15.0f + (float) (r % 4) * 14.5f;
+    return { x, y, 60.0f, 12.0f };
+}
+
+void MacroPanel::resized()
+{
+    for (int k = 0; k < knobs.size(); ++k)
+        knobs[k]->setBounds (juce::roundToInt (cardX0 + (float) k * (cardW + cardGap) + 6.0f), (int) cardY + 3, 56, 68);
+}
+
+void MacroPanel::refresh()
+{
+    bool changed = false;
+    if (proc.macroSerial() != seenSerial)
+    {
+        seenSerial = proc.macroSerial();
+        for (int k = 0; k < kNumMacros; ++k)
+        {
+            rows[(size_t) k].clear();
+            for (const auto& t : proc.macroTargets (k)) rows[(size_t) k].push_back ({ t.id, t.depth, t.slot });
+        }
+        changed = true;
+    }
+    for (int k = 0; k < kNumMacros; ++k)
+    {
+        const float v = proc.getPlain ("macro" + std::to_string (k + 1));
+        if (std::abs (v - shownVal[(size_t) k]) > 0.2f) { shownVal[(size_t) k] = v; changed = true; }
+    }
+    if (changed) repaint();
+}
+
+bool MacroPanel::hit (juce::Point<float> pos, int& macro, int& row) const
+{
+    for (int k = 0; k < kNumMacros; ++k)
+        for (int i = 0; i < (int) rows[(size_t) k].size(); ++i)
+            if (rowBox (k, i).expanded (1.5f).contains (pos)) { macro = k; row = i; return true; }
+    macro = row = -1;
+    return false;
+}
+
+static juce::String shortName (const std::string& id)
+{
+    auto n = juce::String (def (id).name).toUpperCase();
+    return n.replace ("FEEDBACK", "FDBK").replace (" AMOUNT", " AMT").replace ("LENGTH", "LEN");
+}
+
+void MacroPanel::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    drawPanel (g, r, &col::violet());
+    heading (g, "MACROS", 14, 8);
+    note (g, "Right-click a knob: Assign to Macro. Drag a row for depth.", { 14, 26, 114, 46 },
+          juce::Justification::topLeft, 7.5f);
+    const auto& t = col::violet();
+    for (int k = 0; k < kNumMacros; ++k)
+    {
+        const juce::Rectangle<float> card (cardX0 + (float) k * (cardW + cardGap), cardY, cardW, cardH);
+        g.setColour (col::panel2.withAlpha (0.7f));
+        g.fillRoundedRectangle (card, 6.0f);
+        g.setColour (col::edge.brighter (0.2f));
+        g.drawRoundedRectangle (card.reduced (0.5f), 6.0f, 1.0f);
+        const auto& list = rows[(size_t) k];
+        g.setColour (col::faint.brighter (0.3f));
+        g.setFont (LnF::inter (LnF::Weight::bold, 6.5f, 1.0f));
+        g.drawText (list.empty() ? "NOTHING ON IT" : juce::String ((int) list.size()) + " OF " + juce::String (kMacroSlots),
+                    juce::Rectangle<float> (card.getX() + 68.0f, card.getY() + 3.0f, 120.0f, 10.0f), juce::Justification::centredLeft);
+        if (list.empty())
+        {
+            note (g, "Right-click a knob anywhere and pick Assign to Macro " + juce::String (k + 1) + ".",
+                  { card.getX() + 68.0f, card.getY() + 18.0f, 122.0f, 30.0f }, juce::Justification::topLeft, 7.5f);
+            continue;
+        }
+        const float amt = shownVal[(size_t) k] / 100.0f;
+        for (int i = 0; i < (int) list.size(); ++i)
+        {
+            const auto& row = list[(size_t) i];
+            const auto b = rowBox (k, i);
+            const bool hot = (k == hoverMacro && i == hoverRow) || (k == dragMacro && i == dragRow);
+            g.setColour (hot ? col::panel2.brighter (0.25f) : col::panel2.brighter (0.08f));
+            g.fillRoundedRectangle (b, 3.0f);
+            // how far it goes: right of centre turns the knob up, left turns it down; the bright part is where the macro has it now
+            const float mid = b.getCentreX(), half = b.getWidth() * 0.5f;
+            const float w = std::abs (half * row.depth);
+            g.setColour (t.acc.withAlpha (0.28f));
+            g.fillRoundedRectangle (std::min (mid, mid + half * row.depth), b.getY(), std::max (1.0f, w), b.getHeight(), 3.0f);
+            if (amt > 0.0f)
+            {
+                g.setColour (t.acc.withAlpha (0.7f));
+                g.fillRoundedRectangle (std::min (mid, mid + half * row.depth * amt), b.getBottom() - 2.5f, std::max (1.0f, w * amt), 2.5f, 1.0f);
+            }
+            g.setColour (col::text.withAlpha (0.35f));
+            g.fillRect (mid - 0.5f, b.getY() + 1.0f, 1.0f, b.getHeight() - 2.0f);
+            g.setColour (col::text.withAlpha (hot ? 1.0f : 0.85f));
+            g.setFont (LnF::inter (LnF::Weight::bold, 6.5f, 0.2f));
+            g.drawFittedText (shortName (row.id), b.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
+    }
+}
+
+void MacroPanel::mouseDown (const juce::MouseEvent& e)
+{
+    int k, i;
+    dragMacro = dragRow = -1;
+    if (! hit (e.position, k, i)) return;
+    const auto row = rows[(size_t) k][(size_t) i];
+    if (e.mods.isPopupMenu())
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader (juce::String (def (row.id).name) + " on Macro " + juce::String (k + 1));
+        m.addItem (1, "Remove from Macro " + juce::String (k + 1));
+        m.addItem (2, "Turn it up as the macro goes up");
+        m.addItem (3, "Turn it down as the macro goes up");
+        juce::Component::SafePointer<MacroPanel> safe (this);
+        const auto id = row.id;
+        const int slot = row.slot;
+        const float depth = row.depth;
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe, id, k, slot, depth] (int r)
+        {
+            if (safe == nullptr) return;
+            if (r == 1) safe->proc.unassignMacro (id);
+            else if (r == 2) safe->proc.setMacroDepth (k, slot, std::abs (depth) < 0.01f ? 0.5f : std::abs (depth));
+            else if (r == 3) safe->proc.setMacroDepth (k, slot, std::abs (depth) < 0.01f ? -0.5f : -std::abs (depth));
+            safe->refresh();
+        });
+        return;
+    }
+    dragMacro = k; dragRow = i; dragStart = row.depth;
+}
+
+void MacroPanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragMacro < 0) return;
+    auto& row = rows[(size_t) dragMacro][(size_t) dragRow];
+    const float d = juce::jlimit (-1.0f, 1.0f, dragStart + (float) e.getDistanceFromDragStartX() / 60.0f - (float) e.getDistanceFromDragStartY() / 120.0f);
+    row.depth = d;
+    proc.setMacroDepth (dragMacro, row.slot, d);
+    seenSerial = proc.macroSerial();
+    repaint();
+}
+
+void MacroPanel::mouseUp (const juce::MouseEvent&) { dragMacro = dragRow = -1; repaint(); }
+
+void MacroPanel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    int k, i;
+    if (e.mods.isPopupMenu() || ! hit (e.position, k, i)) return;
+    auto& row = rows[(size_t) k][(size_t) i];
+    row.depth = row.depth < 0.0f ? -0.5f : 0.5f;
+    proc.setMacroDepth (k, row.slot, row.depth);
+    repaint();
+}
+
+void MacroPanel::mouseMove (const juce::MouseEvent& e)
+{
+    int k, i;
+    hit (e.position, k, i);
+    if (k != hoverMacro || i != hoverRow) { hoverMacro = k; hoverRow = i; repaint(); }
+}
+
+void MacroPanel::mouseExit (const juce::MouseEvent&) { hoverMacro = hoverRow = -1; repaint(); }
+
+juce::String MacroPanel::getTooltip()
+{
+    if (hoverMacro >= 0 && hoverRow >= 0 && hoverRow < (int) rows[(size_t) hoverMacro].size())
+    {
+        const auto& row = rows[(size_t) hoverMacro][(size_t) hoverRow];
+        const int pctDepth = juce::roundToInt (row.depth * 100.0f);
+        return juce::String (def (row.id).name) + " moves " + juce::String (std::abs (pctDepth)) + "% of its travel "
+             + (pctDepth < 0 ? "down" : "up") + " when Macro " + juce::String (hoverMacro + 1)
+             + " is all the way up. Drag to change, double-click for 50%, right-click to remove.";
+    }
+    return "MACROS: one knob, many moves. Right-click any knob and pick Assign to Macro, then MIDI learn the macro to play it from your controller.";
 }
 } // namespace ckt::ui
