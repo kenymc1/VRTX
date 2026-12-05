@@ -238,6 +238,94 @@ int main()
         CHECK (startedAt >= 24000 && startedAt <= 24000 + 512, "QUANT 1/4: a pad pressed off the beat starts on the next beat (block at %d)", startedAt);
     }
 
+
+    std::printf ("SIMPLE page and the FX row\n");
+    {
+        EngineParams p; applySimple (p);
+        const auto out = render (e, loop, p);
+        CHECK (maxDiff (loop, out) == 0.0f, "every big knob and FX knob at 0: bit-exact dry");
+    }
+    for (int s = 0; s < kNumSlots; ++s)
+    {
+        EngineParams p; p.fxDirect[(size_t) s] = 1.0f; applySimple (p);
+        const auto out = render (e, loop, p);
+        CHECK (finite (out) && maxDiff (loop, out, 48000) > 0.05f && e.slotDepth[s].load() > 0.99f,
+               "FX %s at 100%% works with the dial at 0 (slot depth %.2f)", slotTitle (s), e.slotDepth[s].load());
+    }
+    {
+        // the FX knob and the dial: the slot follows whichever is higher
+        EngineParams p; p.dial = 1.0f; p.fxDirect[kWash] = 0.3f; applySimple (p);
+        render (e, loop, p);
+        CHECK (e.slotDepth[kWash].load() > 0.99f, "dial full up beats a lower FX knob (WASH depth %.2f)", e.slotDepth[kWash].load());
+    }
+    for (int k = 0; k < kNumSimple; ++k)
+    {
+        EngineParams p;
+        float* knob[] = { &p.chop, &p.sweep, &p.space, &p.dirt, &p.width };
+        *knob[k] = 1.0f; applySimple (p);
+        const auto out = render (e, loop, p);
+        const float db = gainToDb (rms (out, 48000) / rms (loop, 48000));
+        CHECK (finite (out) && maxDiff (loop, out, 48000) > 0.05f && db > -20.0f && db < 6.0f,
+               "%s at 100%% changes the sound, level %+.1f dB against the dry track", simpleTitle (k), db);
+        p.mix = 0.0f;
+        const auto dry = render (e, loop, p);
+        CHECK (maxDiff (loop, dry) == 0.0f, "%s at 100%% with MIX at 0: bit-exact dry", simpleTitle (k));
+    }
+    {
+        EngineParams p; p.chop = 1.0f; applySimple (p);
+        CHECK (p.direct[kGate] > 0.99f && p.direct[kEcho] > 0.4f && p.repeatAmt > 0.99f, "CHOP brings in the gate, echo and the stutter repeat");
+        EngineParams q; q.sweep = 1.0f; applySimple (q);
+        CHECK (q.direct[kFilter] > 0.99f && q.filterReso >= 0.85f && q.direct[kPhase] > 0.3f, "SWEEP opens the filter, adds resonance and a little phaser");
+        EngineParams r; r.space = 1.0f; applySimple (r);
+        CHECK (r.direct[kWash] > 0.99f && r.direct[kEcho] > 0.55f && r.duck >= 0.7f, "SPACE brings in reverb and echo, ducked under the beat (duck %.2f)", r.duck);
+        EngineParams d; d.dirt = 1.0f; applySimple (d);
+        CHECK (d.direct[kCrush] > 0.8f && d.driveAmt > 0.99f, "DIRT brings in bitcrush and drive");
+        EngineParams w; w.width = 1.0f; applySimple (w);
+        CHECK (w.echoWidth > 0.99f && w.widen > 0.99f && w.direct[kEcho] > 0.25f, "WIDTH brings in ping-pong echo and widening");
+    }
+    {
+        // the settings in the SIMPLE screenshot stay at a sensible level (the high-pass at 75% thins this bass-heavy loop most)
+        EngineParams p; p.chop = 0.4f; p.sweep = 0.55f; p.space = 0.3f; p.dirt = 0.15f; p.width = 0.5f;
+        p.fxDirect[kFilter] = 0.45f; p.filterReso = 0.3f; p.fxDirect[kWash] = 0.25f; p.fxDirect[kPhase] = 0.1f; p.fxDirect[kGate] = 0.6f;
+        applySimple (p);
+        const auto out = render (e, loop, p);
+        const float db = gainToDb (rms (out, 48000) / rms (loop, 48000));
+        CHECK (finite (out) && db > -20.0f && db < 6.0f, "a mix of big knobs and FX knobs: level %+.1f dB against the dry track", db);
+    }
+    {
+        // WIDTH's widener: more stereo, the mono sum stays the same
+        Widener wd; wd.prepare (48000.0); wd.setParams (1.0f);
+        float sumErr = 0.0f; double sideIn = 0.0, sideOut = 0.0;
+        for (int i = 0; i < loop.getNumSamples(); ++i)
+        {
+            float l = loop.getSample (0, i), r = loop.getSample (1, i) * 0.7f;
+            const float s0 = l + r; sideIn += (l - r) * (l - r);
+            wd.process (l, r);
+            sumErr = std::max (sumErr, std::abs ((l + r) - s0)); sideOut += (l - r) * (l - r);
+        }
+        CHECK (sumErr < 1.0e-5f && sideOut > 1.5 * sideIn, "WIDTH widens (side %.1fx) and keeps the mono sum (error %g)", sideOut / sideIn, sumErr);
+    }
+    {
+        // CHOP's repeat at 1/16: in each one-beat window the second slice repeats the first
+        juce::AudioBuffer<float> ramp (2, 48000 * 3);
+        for (int i = 0; i < ramp.getNumSamples(); ++i) { const float v = std::sin ((float) i * 0.013f) * 0.5f + 0.3f * std::sin ((float) i * 0.00071f); ramp.setSample (0, i, v); ramp.setSample (1, i, v); }
+        BeatRepeat br; br.prepare (48000.0); br.setParams (2, 1.0f);
+        const double spq = 24000.0;
+        juce::AudioBuffer<float> out (ramp);
+        for (int i = 0; i < out.getNumSamples(); ++i)
+        {
+            float l = out.getSample (0, i), r = out.getSample (1, i);
+            br.process (l, r, (double) i / spq, spq);
+            out.setSample (0, i, l); out.setSample (1, i, r);
+        }
+        float err = 0.0f, live = 0.0f;
+        for (int k = 400; k < 5900; ++k)
+        {
+            err = std::max (err, std::abs (out.getSample (0, 48000 + 6000 + k) - ramp.getSample (0, 48000 + k)));
+            live = std::max (live, std::abs (out.getSample (0, 48000 + k) - ramp.getSample (0, 48000 + k)));
+        }
+        CHECK (err < 1.0e-4f && live < 1.0e-4f, "CHOP plays the first 1/16 live, then repeats it (errors %g, %g)", live, err);
+    }
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

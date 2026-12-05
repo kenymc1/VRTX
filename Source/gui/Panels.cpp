@@ -203,7 +203,11 @@ void Pad::mouseUp (const juce::MouseEvent&)
     repaint();
 }
 
-void Pad::resized() { rate.setBounds (getWidth() - 62, getHeight() - 24, 54, 17); }
+void Pad::resized()
+{
+    if (big) rate.setBounds (getWidth() - 80, getHeight() - 34, 66, 22);
+    else     rate.setBounds (getWidth() - 62, getHeight() - 24, 54, 17);
+}
 
 void Pad::refresh()
 {
@@ -224,12 +228,26 @@ void Pad::paint (juce::Graphics& g)
     g.setColour (lastOn ? t.hi : t.acc.withAlpha (0.45f));
     g.drawRoundedRectangle (r, 8.0f, lastOn ? 1.6f : 1.1f);
 
-    g.setColour (juce::Colours::white.withAlpha (0.75f + 0.25f * lit));
-    g.setFont (LnF::inter (LnF::Weight::extraBold, 12.0f, 0.6f));
-    g.drawText (padTitle (pad), juce::Rectangle<float> (r.getX() + 10.0f, r.getY() + 7.0f, r.getWidth() - 20.0f, 18.0f), juce::Justification::centredLeft);
     const bool latch = proc.getPlain ("pad_latch") > 0.5f;
     const juce::String state = lastOn ? (level > 0.05f ? (latch && ! held ? "LATCHED" : "PLAYING") : "WAITING FOR THE BEAT")
                                       : (latch ? "CLICK TO LATCH" : "HOLD");
+    if (big)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.8f + 0.2f * lit));
+        g.setFont (LnF::inter (LnF::Weight::extraBold, 18.0f, 0.8f));
+        g.drawText (padTitle (pad), juce::Rectangle<float> (r.getX() + 14.0f, r.getY() + 10.0f, r.getWidth() - 28.0f, 26.0f), juce::Justification::centredLeft);
+        g.setColour (lastOn ? t.hi : col::dim);
+        g.setFont (LnF::inter (LnF::Weight::regular, 10.0f));
+        g.drawText (lastOn ? (level > 0.05f ? "playing" : "waiting for the beat") : (latch ? "click to latch" : "hold to play"),
+                    juce::Rectangle<float> (r.getX() + 14.0f, r.getY() + 36.0f, r.getWidth() - 28.0f, 16.0f), juce::Justification::centredLeft);
+        g.setColour (lastOn ? t.hi : col::dim);
+        g.setFont (LnF::inter (LnF::Weight::bold, 8.5f, 1.4f));
+        g.drawText (latch ? "LATCH" : "HOLD", juce::Rectangle<float> (r.getX() + 14.0f, r.getBottom() - 30.0f, 80.0f, 16.0f), juce::Justification::centredLeft);
+        return;
+    }
+    g.setColour (juce::Colours::white.withAlpha (0.75f + 0.25f * lit));
+    g.setFont (LnF::inter (LnF::Weight::extraBold, 12.0f, 0.6f));
+    g.drawText (padTitle (pad), juce::Rectangle<float> (r.getX() + 10.0f, r.getY() + 7.0f, r.getWidth() - 20.0f, 18.0f), juce::Justification::centredLeft);
     g.setColour (lastOn ? t.hi : col::dim);
     g.setFont (LnF::inter (LnF::Weight::bold, 7.5f, 1.2f));
     g.drawText (state, juce::Rectangle<float> (r.getX() + 10.0f, r.getBottom() - 21.0f, r.getWidth() - 80.0f, 14.0f), juce::Justification::centredLeft);
@@ -245,8 +263,23 @@ PerformPanel::PerformPanel (CktAudioProcessor& p)
     addAndMakeVisible (quant);
 }
 
+void PerformPanel::setBig (bool b)
+{
+    big = b;
+    for (auto& pd : pads) pd->setBig (b);
+    resized();
+    repaint();
+}
+
 void PerformPanel::resized()
 {
+    if (big)
+    {
+        for (int i = 0; i < kNumPads; ++i) pads[(size_t) i]->setBounds (14 + i * 198, 38, 188, 116);
+        latch.setBounds (818, 66, 128, 26);
+        quant.setBounds (818, 118, 128, 26);
+        return;
+    }
     for (int i = 0; i < kNumPads; ++i) pads[(size_t) i]->setBounds (136 + i * 168, 7, 162, 64);
     latch.setBounds (814, 34, 62, 24);
     quant.setBounds (884, 34, 70, 24);
@@ -258,6 +291,17 @@ void PerformPanel::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
     drawPanel (g, r, &col::rose());
+    if (big)
+    {
+        g.setColour (col::text.withAlpha (0.9f));
+        drawSpaced (g, "PERFORM", { 16, 10, 100, 18 }, LnF::inter (LnF::Weight::bold, 10.5f, 3.0f));
+        note (g, "Hold a pad to play it over everything. Pads land on the beat.", { 112, 10, 500, 18 }, juce::Justification::centredLeft, 9.0f);
+        g.setColour (col::faint.brighter (0.3f));
+        g.setFont (LnF::inter (LnF::Weight::bold, 8.0f, 1.6f));
+        g.drawText ("PADS", juce::Rectangle<float> (818, 48, 128, 14), juce::Justification::centred);
+        g.drawText ("QUANT", juce::Rectangle<float> (818, 100, 128, 14), juce::Justification::centred);
+        return;
+    }
     heading (g, "PERFORM", 14, 10);
     note (g, "Hold a pad to play it over everything. Pads land on the beat.", { 14, 28, 116, 40 }, juce::Justification::topLeft, 7.5f);
     g.setColour (col::faint.brighter (0.2f));
@@ -452,5 +496,219 @@ juce::String MacroPanel::getTooltip()
              + " is all the way up. Drag to change, double-click for 50%, right-click to remove.";
     }
     return "MACROS: one knob, many moves. Right-click any knob and pick Assign to Macro, then MIDI learn the macro to play it from your controller.";
+}
+
+// ============================================================================ SIMPLE PAGE
+static const char* simpleBlurb (int k)
+{
+    static const char* b[] = { "stutter, gate and repeats", "filter rise and swirl", "reverb and echo tails",
+                               "drive and bit crush", "ping-pong and stereo" };
+    return b[k];
+}
+
+/** What each big knob drives, as chips under it (label, colour). */
+static std::vector<std::pair<juce::String, const Theme*>> simpleDrives (int k)
+{
+    switch (k)
+    {
+        case kChop:  return { { "GATE", &col::rose() }, { "STUTTER", &col::rose() }, { "ECHO", &col::violet() } };
+        case kSweep: return { { "FILTER", &col::ice() }, { "RESO", &col::ice() }, { "PHASE", &col::ice() } };
+        case kSpace: return { { "WASH", &col::violet() }, { "ECHO", &col::violet() }, { "DUCK", nullptr } };
+        case kDirt:  return { { "CRUSH", &col::rose() }, { "DRIVE", &col::ice() } };
+        default:     return { { "ECHO", &col::violet() }, { "WASH", &col::violet() }, { "STEREO", &col::ice() } };
+    }
+}
+
+const Theme& SimplePage::themeFor (int k)
+{
+    static const Theme blue { { 110, 140, 255 }, { 180, 196, 255 }, { 70, 90, 230 }, { 26, 34, 92 } };
+    switch (k) { case kChop: case kDirt: return col::rose(); case kSweep: return col::ice(); case kSpace: return col::violet(); default: return blue; }
+}
+
+SimplePage::SimplePage (CktAudioProcessor& p)
+    : proc (p), mix (p.apvts, "mix", col::violet(), "MIX"), tails (p.apvts, "tails", col::violet(), "TAILS")
+{
+    for (int k = 0; k < kNumSimple; ++k)
+    {
+        auto* kn = knobs.add (new Knob (p.apvts, simpleKey (k), themeFor (k), simpleTitle (k)));
+        kn->showTitle = false;
+        kn->valueSize = 15.0f; kn->valueH = 26;
+        kn->format = pct;
+        addAndMakeVisible (kn);
+    }
+    mix.showTitle = false;
+    mix.valueSize = 15.0f; mix.valueH = 26;
+    mix.format = pct;
+    addAndMakeVisible (mix);
+    addAndMakeVisible (tails);
+}
+
+void SimplePage::resized()
+{
+    const float colW = (float) knobsW / (float) kNumSimple;
+    for (int k = 0; k < kNumSimple; ++k)
+    {
+        const int cx = juce::roundToInt (colW * ((float) k + 0.5f));
+        knobs[k]->setBounds (cx - 64, 66, 128, 152);
+    }
+    const int mx = knobsW + 8, mw = getWidth() - mx;
+    mix.setBounds (mx + mw / 2 - 64, 60, 128, 152);
+    tails.setBounds (mx + mw / 2 - 48, 246, 96, 24);
+}
+
+void SimplePage::paint (juce::Graphics& g)
+{
+    auto knobsBox = juce::Rectangle<float> (0.0f, 0.0f, (float) knobsW, (float) getHeight());
+    drawPanel (g, knobsBox, &col::violet());
+    const float colW = (float) knobsW / (float) kNumSimple;
+    for (int k = 0; k < kNumSimple; ++k)
+    {
+        const auto& t = themeFor (k);
+        const float x0 = colW * (float) k;
+        if (k > 0)
+        {
+            g.setColour (col::edge.brighter (0.15f));
+            g.fillRect (x0, 18.0f, 1.0f, (float) getHeight() - 36.0f);
+        }
+        g.setGradientFill (juce::ColourGradient (t.hi, x0, 18.0f, t.acc, x0 + colW, 40.0f, false));
+        g.setFont (LnF::inter (LnF::Weight::extraBold, 20.0f, 1.2f));
+        g.drawText (simpleTitle (k), juce::Rectangle<float> (x0, 16.0f, colW, 26.0f), juce::Justification::centred);
+        note (g, simpleBlurb (k), { x0 + 6.0f, 42.0f, colW - 12.0f, 14.0f }, juce::Justification::centred, 9.0f);
+
+        g.setColour (col::faint.brighter (0.25f));
+        g.setFont (LnF::inter (LnF::Weight::bold, 7.5f, 1.6f));
+        g.drawText ("DRIVES", juce::Rectangle<float> (x0, 220.0f, colW, 12.0f), juce::Justification::centred);
+
+        // the chips: up to two on the first line, the rest under them
+        const auto drives = simpleDrives (k);
+        const auto font = LnF::inter (LnF::Weight::bold, 7.5f, 0.6f);
+        auto chipW = [&] (const juce::String& s) { return juce::GlyphArrangement::getStringWidth (font, s) + 20.0f; };
+        for (int line = 0; line < 2; ++line)
+        {
+            const int a = line == 0 ? 0 : 2, b = line == 0 ? std::min (2, (int) drives.size()) : (int) drives.size();
+            if (a >= b) continue;
+            float total = 0.0f;
+            for (int i = a; i < b; ++i) total += chipW (drives[(size_t) i].first) + (i > a ? 4.0f : 0.0f);
+            float x = x0 + (colW - total) * 0.5f;
+            const float y = 238.0f + (float) line * 22.0f;
+            for (int i = a; i < b; ++i)
+            {
+                const auto& d = drives[(size_t) i];
+                const float w = chipW (d.first);
+                auto r = juce::Rectangle<float> (x, y, w, 16.0f);
+                const auto c = d.second != nullptr ? d.second->acc : col::dim;
+                g.setColour (c.withAlpha (0.14f));
+                g.fillRoundedRectangle (r, 8.0f);
+                g.setColour (c.withAlpha (0.55f));
+                g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.0f);
+                g.setColour (c);
+                g.fillEllipse (r.getX() + 6.0f, r.getCentreY() - 2.0f, 4.0f, 4.0f);
+                g.setColour (col::text.withAlpha (0.9f));
+                g.setFont (font);
+                g.drawText (d.first, r.withTrimmedLeft (12.0f).withTrimmedRight (4.0f), juce::Justification::centred);
+                x += w + 4.0f;
+            }
+        }
+    }
+
+    // MASTER
+    const float mx = (float) knobsW + 8.0f;
+    auto m = juce::Rectangle<float> (mx, 0.0f, (float) getWidth() - mx, (float) getHeight());
+    drawPanel (g, m, &col::violet());
+    g.setColour (col::text.withAlpha (0.9f));
+    drawSpaced (g, "MASTER", { mx + 14.0f, 10.0f, 100.0f, 16.0f }, LnF::inter (LnF::Weight::bold, 10.0f, 2.6f));
+    note (g, "after the ring", { mx + 80.0f, 10.0f, m.getWidth() - 94.0f, 16.0f }, juce::Justification::centredRight, 8.0f);
+    g.setColour (col::text.withAlpha (0.85f));
+    g.setFont (LnF::inter (LnF::Weight::bold, 11.0f, 1.0f));
+    g.drawText ("MIX", juce::Rectangle<float> (mx, 40.0f, m.getWidth(), 16.0f), juce::Justification::centred);
+    note (g, "wet and dry for the whole plugin", { mx + 6.0f, 212.0f, m.getWidth() - 12.0f, 14.0f }, juce::Justification::centred, 8.5f);
+    g.setColour (col::edge.brighter (0.2f));
+    g.fillRect (mx + 12.0f, 234.0f, m.getWidth() - 24.0f, 1.0f);
+}
+
+// ============================================================================ FX ROW
+FxRow::FxRow (CktAudioProcessor& p)
+    : proc (p), gateRate (p.apvts, "gate_rate", col::rose())
+{
+    for (int i = 0; i < 8; ++i)
+    {
+        const std::string id = fxRowId (i);
+        const auto& t = i == 0 ? col::violet() : i == 2 ? col::ice() : col::slot (i == 1 ? kFilter : i - 2);
+        auto* kn = knobs.add (new Knob (p.apvts, id, t, fxRowTitle (i)));
+        kn->showValue = false;
+        kn->titleSize = 9.0f; kn->titleH = 18;
+        addAndMakeVisible (kn);
+    }
+    gateRate.format = [] (int v) { return choiceText ("gate_rate", (float) v).toUpperCase(); };
+    gateRate.setTooltip ("How fast the GATE chops.");
+    addAndMakeVisible (gateRate);
+    styleButton (learn, col::violet());
+    learn.setTooltip ("Pick one of the eight knobs, then turn a knob on your controller to take it over.");
+    learn.onClick = [this]
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader ("MIDI learn one of the eight");
+        for (int i = 0; i < 8; ++i)
+        {
+            const auto lbl = proc.midiLabel (fxRowId (i));
+            m.addItem (i + 1, juce::String (i + 1) + "  " + fxRowTitle (i) + (lbl.isNotEmpty() ? "   (" + lbl + ")" : juce::String()));
+        }
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&learn), [this] (int r)
+        {
+            if (r >= 1 && r <= 8) proc.startMidiLearn (fxRowId (r - 1));
+        });
+    };
+    addAndMakeVisible (learn);
+    shown.fill (-1.0f);
+}
+
+void FxRow::resized()
+{
+    for (int i = 0; i < 8; ++i)
+        knobs[i]->setBounds (juce::roundToInt (centreX (i)) - 36, 12, 72, 66);
+    gateRate.setBounds (874, 44, 50, 20);
+    learn.setBounds (16, 80, 108, 22);
+}
+
+void FxRow::refresh()
+{
+    for (int i = 0; i < 8; ++i)
+    {
+        const float v = proc.getPlain (fxRowId (i));
+        if (std::abs (v - shown[(size_t) i]) > 0.05f) { shown[(size_t) i] = v; repaint (juce::Rectangle<int> (juce::roundToInt (centreX (i)) - 40, 80, 80, 22)); }
+    }
+}
+
+void FxRow::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    drawPanel (g, r, &col::violet());
+    g.setColour (col::text.withAlpha (0.9f));
+    drawSpaced (g, "FX", { 16.0f, 12.0f, 60.0f, 18.0f }, LnF::inter (LnF::Weight::bold, 11.0f, 3.0f));
+    note (g, "the 8 knobs on your\nkeyboard land here", { 16.0f, 34.0f, 140.0f, 30.0f }, juce::Justification::topLeft, 9.0f);
+    g.setColour (col::edge.brighter (0.2f));
+    g.fillRect (796.0f, 18.0f, 1.0f, r.getHeight() - 36.0f);
+    note (g, "rate", { 874.0f, 66.0f, 50.0f, 12.0f }, juce::Justification::centred, 7.5f);
+
+    for (int i = 0; i < 8; ++i)
+    {
+        const auto& t = i == 0 ? col::violet() : i == 2 ? col::ice() : col::slot (i == 1 ? kFilter : i - 2);
+        const auto id = std::string (fxRowId (i));
+        const float v = proc.getPlain (id);
+        const juce::String txt = juce::String (juce::roundToInt (v)) + "%";
+        const auto font = LnF::inter (LnF::Weight::medium, 11.0f);
+        const float tw = juce::GlyphArrangement::getStringWidth (font, txt);
+        const float total = 14.0f + 6.0f + tw;
+        const float x = centreX (i) - total * 0.5f;
+        auto badge = juce::Rectangle<float> (x, 84.0f, 14.0f, 14.0f);
+        g.setColour (t.lo);
+        g.fillRoundedRectangle (badge, 3.0f);
+        g.setColour (juce::Colours::white);
+        g.setFont (LnF::inter (LnF::Weight::extraBold, 8.5f));
+        g.drawText (juce::String (i + 1), badge, juce::Justification::centred);
+        g.setColour (col::text);
+        g.setFont (font);
+        g.drawText (txt, juce::Rectangle<float> (x + 20.0f, 83.0f, tw + 4.0f, 16.0f), juce::Justification::centredLeft);
+    }
 }
 } // namespace ckt::ui

@@ -7,6 +7,7 @@ void Engine::prepare (double sampleRate, int)
     sr = sampleRate;
     filter.prepare (sr); echo.prepare (sr); wash.prepare (sr); crush.prepare (sr); phase.prepare (sr); gate.prepare (sr);
     perform.prepare (sr);
+    repeat.prepare (sr); drive.prepare (sr); widener.prepare (sr);
     duckEnv.setTimes (5.0f, 250.0f, sr);
     for (auto& d : depth) d.prepare (sr, 8.0f);
     macroSm.prepare (sr, 15.0f);
@@ -18,6 +19,7 @@ void Engine::reset()
 {
     filter.reset(); echo.reset(); wash.reset(); crush.reset(); phase.reset(); gate.reset();
     perform.reset(); duckEnv.reset();
+    repeat.reset(); drive.reset(); widener.reset();
     for (auto& d : depth) d.reset (0.0f);
     macroSm.reset (0.0f);
     firstBlock = true;
@@ -55,6 +57,7 @@ void Engine::process (juce::AudioBuffer<float>& buffer, const EngineParams& p, c
     filter.setParams (p); echo.setParams (p, spq, firstBlock); wash.setParams (p); crush.setParams (p);
     phase.setParams (p, barQ); gate.setParams (p);
     perform.setParams (p, barQ);
+    repeat.setParams (p.stutterRate, p.repeatAmt); drive.setParams (p.driveAmt); widener.setParams (p.widen);
     firstBlock = false;
 
     const float in0 = inSm.value;
@@ -82,6 +85,7 @@ void Engine::process (juce::AudioBuffer<float>& buffer, const EngineParams& p, c
         // ---- pads
         perform.process (l, r, ppq, spq);
         const float dryL = l, dryR = r;
+        repeat.process (l, r, ppq, spq);          // CHOP's beat repeat (off at 0)
 
         // ---- the ring
         if (duckOn)
@@ -95,7 +99,8 @@ void Engine::process (juce::AudioBuffer<float>& buffer, const EngineParams& p, c
         for (int j = 0; j < kNumSlots; ++j)
         {
             const int s = p.order[(size_t) j];
-            const float want = p.slotOn[(size_t) s] ? ringIntensity (p.ringStyle, j, m) * p.slotAmount[(size_t) s] : 0.0f;
+            const float ring = p.slotOn[(size_t) s] ? ringIntensity (p.ringStyle, j, m) * p.slotAmount[(size_t) s] : 0.0f;
+            const float want = std::max (ring, p.direct[(size_t) s]);   // the FX row and big knobs set a floor
             depth[(size_t) s].setTarget (want);
             const float d = depth[(size_t) s].next();
             switch (s)
@@ -108,6 +113,9 @@ void Engine::process (juce::AudioBuffer<float>& buffer, const EngineParams& p, c
                 default:      gate.process (l, r, d, ctx); break;
             }
         }
+
+        drive.process (l, r);                     // DIRT
+        widener.process (l, r);                   // WIDTH
 
         // ---- master
         const float mx = mixSm.next();

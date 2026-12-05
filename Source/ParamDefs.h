@@ -132,9 +132,35 @@ inline const std::vector<ParamDef>& paramDefs()
             F ("macro" + std::to_string (k), "Macro " + std::to_string (k), 0, 100, 0, "%",
                "MACRO " + std::to_string (k) + ": turns every knob you assigned to it at once. Right-click any knob and pick Assign to Macro.");
 
+        // ---- the FX row: one knob per effect that brings it in right away, wherever the dial is (added in 0.4)
+        {
+            static const char* const fxTips[kNumSlots] = {
+                "Brings the FILTER in right away, wherever the big dial is. RESO beside it sets the whistle.",
+                "Brings the ECHO in right away, wherever the big dial is.",
+                "Brings the WASH reverb in right away, wherever the big dial is.",
+                "Brings the CRUSH in right away, wherever the big dial is.",
+                "Brings the PHASE swirl in right away, wherever the big dial is.",
+                "Brings the GATE in right away, wherever the big dial is: the sound chops in time. The menu beside it sets how fast." };
+            for (int s = 0; s < kNumSlots; ++s)
+                F (std::string ("fx_") + slotKey (s), std::string ("FX ") + slotName (s), 0, 100, 0, "%", fxTips[s]);
+        }
+
+        // ---- SIMPLE: five big knobs, each turning several effects at once (added in 0.4)
+        F ("simple_chop", "Chop", 0, 100, 0, "%",
+           "CHOP: gate, stutter and echo together. Turn it up on the last bar before a drop for a choppy, stuttering fill.");
+        F ("simple_sweep", "Sweep", 0, 100, 0, "%",
+           "SWEEP: opens the filter, adds resonance and a little phaser. Turn up slowly to build tension, pull down fast to kill the energy.");
+        F ("simple_space", "Space", 0, 100, 0, "%",
+           "SPACE: reverb and echo that duck under the beat, so the drums stay clear. Push it at the end of a phrase for a wash-out.");
+        F ("simple_dirt", "Dirt", 0, 100, 0, "%",
+           "DIRT: drive and bit crush. A quick twist gives a gritty hit, holding it up makes a dirty section.");
+        F ("simple_width", "Width", 0, 100, 0, "%",
+           "WIDTH: ping-pong echo and stereo widening. Push it to open up a chorus, pull it back to keep a verse tight. Bass stays in the middle.");
+
         // The first eight land on a controller's eight knobs in the host's device view
-        // (Ableton Live's first macro page, an S49's knobs). Saved sets find parameters by id, so the order is free to change.
-        static const char* const firstEight[] = { "dial", "mix", "filter_amount", "echo_amount", "wash_amount", "crush_amount", "phase_amount", "gate_amount" };
+        // (Ableton Live's first macro page, an S49's knobs): the FX row, 1 to 8.
+        // Saved sets find parameters by id, so the order is free to change.
+        static const char* const firstEight[] = { "dial", "fx_filter", "filter_reso", "fx_echo", "fx_wash", "fx_crush", "fx_phase", "fx_gate" };
         auto rank = [] (const P& p)
         {
             for (int i = 0; i < 8; ++i) if (p.id == firstEight[i]) return i;
@@ -147,6 +173,12 @@ inline const std::vector<ParamDef>& paramDefs()
 }
 
 constexpr int kNumMacros = 4, kMacroSlots = 8;
+enum Simple { kChop = 0, kSweep, kSpace, kDirt, kWidth, kNumSimple };
+inline const char* simpleKey (int i)   { static const char* k[] = { "simple_chop", "simple_sweep", "simple_space", "simple_dirt", "simple_width" }; return k[i]; }
+inline const char* simpleTitle (int i) { static const char* k[] = { "CHOP", "SWEEP", "SPACE", "DIRT", "WIDTH" }; return k[i]; }
+/** The FX row, 1 to 8 on a controller: what each knob drives. */
+inline const char* fxRowId (int i)    { static const char* k[] = { "dial", "fx_filter", "filter_reso", "fx_echo", "fx_wash", "fx_crush", "fx_phase", "fx_gate" }; return k[i]; }
+inline const char* fxRowTitle (int i) { static const char* k[] = { "DIAL", "FILTER", "RESO", "ECHO", "WASH", "CRUSH", "PHASE", "GATE" }; return k[i]; }
 inline bool isMacroId (const std::string& id) { return id.rfind ("macro", 0) == 0; }
 
 inline const ParamDef* findDef (const std::string& id)

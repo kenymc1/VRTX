@@ -30,7 +30,64 @@ struct EngineParams
     std::array<bool, kNumPads> pad { false, false, false, false };
     int stutterRate = 2, halfRate = 1, stopRate = 0, reverseRate = 1;
     int padQuant = 3;
+
+    // ---- the FX row (eight knobs at the bottom): each slot's depth set by hand, on top of the dial
+    std::array<float, kNumSlots> fxDirect { 0, 0, 0, 0, 0, 0 };
+    // ---- the SIMPLE page's five big knobs (0..1)
+    float chop = 0.0f, sweep = 0.0f, space = 0.0f, dirt = 0.0f, width = 0.0f;
+    // ---- worked out by applySimple()
+    std::array<float, kNumSlots> direct { 0, 0, 0, 0, 0, 0 };   // the depth each slot gets at least
+    float repeatAmt = 0.0f;       // CHOP's beat repeat
+    float driveAmt = 0.0f;        // DIRT's drive
+    float widen = 0.0f;           // WIDTH's stereo widening
 };
+
+/** Turns the FX row and the five big knobs into slot depths and effect settings.
+    With every one of them at 0 nothing changes, so the sound stays exactly as before. */
+inline void applySimple (EngineParams& e) noexcept
+{
+    auto soft = [] (float a, float b) { return 1.0f - (1.0f - a) * (1.0f - b); };
+    auto toward = [] (float& v, float target, float amt) { v += (target - v) * amt; };
+    auto& d = e.direct;
+    d = e.fxDirect;
+    const float c = std::clamp (e.chop, 0.0f, 1.0f), w = std::clamp (e.sweep, 0.0f, 1.0f),
+                s = std::clamp (e.space, 0.0f, 1.0f), t = std::clamp (e.dirt, 0.0f, 1.0f),
+                wd = std::clamp (e.width, 0.0f, 1.0f);
+    if (c > 0.0f)   // CHOP: gate, stutter and echo together
+    {
+        d[kGate] = soft (d[kGate], c);
+        d[kEcho] = soft (d[kEcho], 0.45f * c);
+        toward (e.gateDuty, 0.3f, 0.5f * c);
+        e.gateShape *= 1.0f - 0.6f * c;
+        toward (e.echoFeedback, 0.7f, c);
+        e.repeatAmt = std::clamp ((c - 0.5f) / 0.4f, 0.0f, 1.0f);
+    }
+    if (w > 0.0f)   // SWEEP: filter opens, resonance, a little phaser
+    {
+        d[kFilter] = soft (d[kFilter], w);
+        if (e.filterReso < 0.85f) toward (e.filterReso, 0.85f, w);
+        d[kPhase] = soft (d[kPhase], 0.35f * w);
+    }
+    if (s > 0.0f)   // SPACE: reverb and echo that duck under the beat
+    {
+        d[kWash] = soft (d[kWash], s);
+        d[kEcho] = soft (d[kEcho], 0.6f * s);
+        e.duck = std::max (e.duck, 0.25f + 0.45f * s);
+        toward (e.washSize, 1.0f, 0.3f * s);
+    }
+    if (t > 0.0f)   // DIRT: bitcrush and drive
+    {
+        d[kCrush] = soft (d[kCrush], 0.85f * t);
+        e.driveAmt = t;
+    }
+    if (wd > 0.0f)  // WIDTH: ping-pong echo and stereo widening
+    {
+        toward (e.echoWidth, 1.0f, wd);
+        toward (e.washWidth, 1.0f, wd);
+        d[kEcho] = soft (d[kEcho], 0.3f * wd);
+        e.widen = wd;
+    }
+}
 
 /** Where the host's song is, for one block. */
 struct Transport

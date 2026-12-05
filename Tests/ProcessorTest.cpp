@@ -230,6 +230,40 @@ int main()
         p.releaseResources();
     }
 
+
+    std::printf ("SIMPLE and FULL view\n");
+    {
+        CktAudioProcessor p;
+        CHECK (p.isSimpleView(), "a new VRTX opens on SIMPLE");
+        p.setSimpleView (false);
+        const auto set = save (p);
+        CktAudioProcessor q; load (q, set);
+        CHECK (! q.isSimpleView(), "the view is saved with the set (FULL comes back FULL)");
+        q.setSimpleView (true);
+        CktAudioProcessor q2; load (q2, save (q));
+        CHECK (q2.isSimpleView(), "and SIMPLE comes back SIMPLE");
+        auto xml = juce::AudioProcessor::getXmlFromBinary (set.getData(), (int) set.getSize());
+        xml->removeAttribute ("uiView");
+        juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary (*xml, old);
+        CktAudioProcessor r; load (r, old);
+        CHECK (! r.isSimpleView(), "a set saved before 0.4 opens on FULL, the way it looked");
+        CHECK (r.getPlain ("simple_chop") == 0.0f && r.getPlain ("fx_gate") == 0.0f, "and its new knobs sit at 0, so it sounds the same");
+        // the big knobs reach the sound through the processor
+        p.setParamPlain ("simple_dirt", 100.0f);
+        p.prepareToPlay (48000.0, 512);
+        juce::AudioBuffer<float> buf (2, 512);
+        float dry = 0.0f, wet = 0.0f;
+        for (int b = 0; b < 40; ++b)
+        {
+            for (int i = 0; i < 512; ++i) { const float v = 0.4f * std::sin ((float) (b * 512 + i) * 0.03f); buf.setSample (0, i, v); buf.setSample (1, i, v); dry = std::max (dry, std::abs (v)); }
+            juce::MidiBuffer m; p.processBlock (buf, m);
+        }
+        float diff = 0.0f;
+        for (int i = 0; i < 512; ++i) diff = std::max (diff, std::abs (buf.getSample (0, i) - 0.4f * std::sin ((float) (39 * 512 + i) * 0.03f)));
+        wet = diff;
+        CHECK (wet > 0.01f, "DIRT turned up on the processor changes the sound (max difference %.3f)", wet);
+        p.releaseResources();
+    }
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

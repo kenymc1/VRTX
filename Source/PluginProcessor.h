@@ -60,6 +60,10 @@ public:
     int getPresetIndex() const;
     static juce::File presetFolder();
 
+    // ---- SIMPLE or FULL view (kept with the session; a new VRTX opens SIMPLE, a set saved before 0.4 opens FULL)
+    bool isSimpleView() const { return apvts.state.getProperty ("uiView", "simple").toString() == "simple"; }
+    void setSimpleView (bool simple) { apvts.state.setProperty ("uiView", simple ? "simple" : "full", nullptr); }
+
     // ---- snapshots A to D
     int getActiveSnapshot() const { return juce::jlimit (0, 3, (int) apvts.state.getProperty ("snapshot", 0)); }
     bool snapshotHasData (int i) const;

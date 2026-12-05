@@ -2,7 +2,21 @@
 
 A performance multi-FX plugin by McEastlandAudio, in the same family as HITT, TOXN and LUMN. VRTX was called CKT before version 0.2.0.
 
-![VRTX](docs/screenshots/vrtx.png)
+![VRTX on SIMPLE](docs/screenshots/vrtx-simple.png)
+
+VRTX opens on **SIMPLE**: the pads big at the top, five big knobs that each move several effects at once, and the eight FX knobs. Tap **FULL** for the ring, every effect's own controls and the macros. Both views play the same sound, so nothing you set on one is lost on the other. Each set remembers which view it was left on (sets saved before 0.4 open on FULL).
+
+- **CHOP:** brings in the gate, the stutter repeat and echo together, for a choppy, stuttering fill.
+- **SWEEP:** brings in the FILTER (high-pass by default, so it thins the track for a build; pick LOW-PASS in FULL to muffle instead), adds resonance and a little phaser.
+- **SPACE:** adds reverb and echo that duck under the beat.
+- **DIRT:** adds bitcrush and drive.
+- **WIDTH:** adds ping-pong echo and stereo widening (the mono sum stays the same).
+- **MIX:** fully down gives the dry track back.
+- **FX row:** DIAL, FILTER, RESO, ECHO, WASH, CRUSH, PHASE and GATE, each effect turned up directly, on top of the dial. **MIDI LEARN** picks one of the eight to learn.
+
+Every one of them records as automation.
+
+![VRTX on FULL](docs/screenshots/vrtx-full.png)
 
 - **The FX ring:** turn the big dial and six effects come in around the ring: FILTER, ECHO, WASH, CRUSH, PHASE and GATE. Click a slot to edit it on the left, drag a slot onto another to change the order.
 - **PERFORM pads:** STUTTER, HALF-TIME, TAPE STOP and REVERSE, held or latched, landing on the beat.
@@ -15,7 +29,7 @@ VST3 and standalone on Mac and Windows, Audio Unit on Mac. Every control can be 
 
 ## Play it from a controller
 
-- **Eight knobs ready to go:** the first eight parameters are DIAL, MIX and the six slot amounts (Filter, Echo, Wash, Crush, Phase, Gate Amount). A controller that follows the selected device in Live, like a keyboard's eight knobs, lands on those first.
+- **Eight knobs ready to go:** the first eight parameters are the FX row: Dial, FX Filter, Filter Reso, FX Echo, FX Wash, FX Crush, FX Phase and FX Gate. A controller that follows the selected device in Live, like a keyboard's eight knobs (the Native Instruments S49 included), lands on those first. Before 0.4 the eight were Dial, Mix and the six slot amounts.
 - **MIDI learn:** right-click (Ctrl-click on a Mac trackpad) any knob, switch, chip, pad, ring slot or the big dial, choose **MIDI Learn**, then move a knob, fader or button on your controller. **Forget MIDI** in the same menu clears it. What you learn is saved with your Live set.
 - **Pads from keys:** notes C1, C#1, D1 and D#1 (36 to 39) play STUTTER, HALF-TIME, TAPE STOP and REVERSE on any MIDI channel. Held keys hold the pad; with LATCH on, a key turns it on and the next press turns it off.
 

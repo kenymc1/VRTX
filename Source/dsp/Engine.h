@@ -4,6 +4,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "Effects.h"
 #include "Perform.h"
+#include "Simple.h"
 
 namespace ckt
 {
@@ -34,6 +35,7 @@ private:
     double sr = 44100.0;
     FilterFx filter; EchoFx echo; WashFx wash; CrushFx crush; PhaseFx phase; GateFx gate;
     Perform perform;
+    BeatRepeat repeat; Drive drive; Widener widener;
     EnvFollower duckEnv;
     std::array<Smoother, kNumSlots> depth;
     Smoother macroSm, mixSm, inSm, outSm;

@@ -12,12 +12,14 @@ CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
       master (p),
       slotEditor (p),
       macros (p),
-      perform (p)
+      perform (p),
+      simplePage (p),
+      fxRow (p)
 {
     setLookAndFeel (&lnf);
     board.setLookAndFeel (&lnf);
     addAndMakeVisible (board);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &input, &output, &presetBar, &display, &slotEditor, &ring, &master, &macros, &perform })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &input, &output, &presetBar, &display, &slotEditor, &ring, &master, &macros, &perform, &simplePage, &fxRow, &simpleBtn, &fullBtn })
         board.addAndMakeVisible (c);
 
     auto gainText = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
@@ -30,11 +32,25 @@ CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
     output.setBounds (928, 6, 52, 66);
     presetBar.setBounds (16, 82, 968, 24);
     display.setBounds (16, 114, 968, 104);
-    ring.setBounds (310, 226, 380, 274);
-    master.setBounds (700, 226, 284, 274);
-    slotEditor.setBounds (16, 226, 284, 274);
-    macros.setBounds (16, 508, 968, 86);
-    perform.setBounds (16, 602, 968, 78);
+    ring.setBounds (310, 268, 380, 274);
+    master.setBounds (700, 268, 284, 274);
+    slotEditor.setBounds (16, 268, 284, 274);
+    macros.setBounds (16, 550, 968, 86);
+    simplePage.setBounds (16, 442, 968, 288);
+    fxRow.setBounds (16, 740, 968, 122);
+
+    // SIMPLE or FULL: the same sound either way, just more or fewer controls on screen
+    for (auto* b : { &simpleBtn, &fullBtn })
+    {
+        ckt::ui::styleButton (*b, col::violet());
+        b->setClickingTogglesState (false);
+    }
+    simpleBtn.setTooltip ("SIMPLE: the pads, five big knobs that each move several effects, and the eight FX knobs.");
+    fullBtn.setTooltip ("FULL: every effect, the ring and the macros. Nothing you set on SIMPLE is lost.");
+    simpleBtn.onClick = [this] { proc.setSimpleView (true); showView (true); };
+    fullBtn.onClick = [this] { proc.setSimpleView (false); showView (false); };
+    simpleBtn.setBounds (16, 226, 90, 30);
+    fullBtn.setBounds (110, 226, 88, 30);
 
     // the VRTX logo opens About: the version, and how to use VRTX with a MIDI controller
     logoHotspot.setTooltip ("About VRTX: the version, and how to use VRTX with a MIDI controller.");
@@ -50,6 +66,7 @@ CktAudioProcessorEditor::CktAudioProcessorEditor (CktAudioProcessor& p)
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) designW / designH);
     setSize (designW, designH);
     selectSlot (-1);
+    showView (p.isSimpleView());
     seenLearn = p.learnCount();
     startTimerHz (30);
 }
@@ -99,6 +116,19 @@ mcea::AboutInfo CktAudioProcessorEditor::makeAboutInfo()
     return i;
 }
 
+void CktAudioProcessorEditor::showView (bool simple)
+{
+    simpleView = simple;
+    simpleBtn.setToggleState (simple, juce::dontSendNotification);
+    fullBtn.setToggleState (! simple, juce::dontSendNotification);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &slotEditor, &ring, &master, &macros })
+        c->setVisible (! simple);
+    simplePage.setVisible (simple);
+    perform.setBig (simple);
+    perform.setBounds (simple ? juce::Rectangle<int> (16, 266, 968, 166) : juce::Rectangle<int> (16, 644, 968, 78));
+    board.repaint();
+}
+
 void CktAudioProcessorEditor::selectSlot (int s)
 {
     if (s < 0) s = proc.getOrder()[0];   // the editor always shows a slot
@@ -127,6 +157,8 @@ void CktAudioProcessorEditor::timerCallback()
     ring.refresh();
     perform.refresh();
     macros.refresh();
+    fxRow.refresh();
+    if (proc.isSimpleView() != simpleView) showView (proc.isSimpleView());   // the host loaded a set
 
     auto& e = proc.getEngine();
     juce::String t1 = juce::String (e.bpm.load(), 1) + " BPM";
@@ -143,12 +175,13 @@ void CktAudioProcessorEditor::timerCallback()
     else
         i = hoverText();
     if (i.isEmpty())
-        i = "Turn the big dial and the six effects come in around the ring. Click a slot to edit it. Right-click any control to MIDI learn it.";
+        i = simpleView ? "SIMPLE: each big knob moves several effects at once. Tap FULL to fine tune, nothing you set here is lost."
+                       : "Turn the big dial and the six effects come in around the ring. Click a slot to edit it. The 8 knobs below land on your keyboard.";
     if (t1 != tempoText || t2 != tempoSub || i != info)
     {
         tempoText = t1; tempoSub = t2; info = i;
         board.repaint (juce::Rectangle<int> (720, 16, 124, 46));
-        board.repaint (juce::Rectangle<int> (16, 688, 968, 28));
+        board.repaint (juce::Rectangle<int> (16, 870, 968, 28));
     }
 }
 
@@ -199,9 +232,16 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
     g.setGradientFill (line);
     g.fillRect (16.0f, 76.0f, W - 32.0f, 1.0f);
 
+    // view bar note
+    g.setColour (col::dim);
+    g.setFont (LnF::inter (LnF::Weight::regular, 10.5f));
+    g.drawText (simpleView ? "Five big knobs, each moves several effects. The pads stay right here."
+                           : "Every effect, the ring and the macros. SIMPLE is one tap away.",
+                juce::Rectangle<float> (212, 226, 600, 30), juce::Justification::centredLeft);
+
     // info bar
     {
-        auto r = juce::Rectangle<float> (16, 688, 968, 28);
+        auto r = juce::Rectangle<float> (16, 870, 968, 28);
         g.setColour (col::panel.withAlpha (0.8f));
         g.fillRoundedRectangle (r, 6.0f);
         g.setColour (col::edge);
@@ -214,6 +254,6 @@ void CktAudioProcessorEditor::paintBoard (juce::Graphics& g)
     }
 
     // footer
-    drawCompanyLogo (g, W * 0.5f, 744.0f, 9.5f);
+    drawCompanyLogo (g, W * 0.5f, 926.0f, 9.5f);
     juce::ignoreUnused (H);
 }

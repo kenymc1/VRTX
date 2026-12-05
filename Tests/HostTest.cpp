@@ -100,7 +100,7 @@ int main (int argc, char** argv)
             std::printf ("  %d automatable in Live\n", automatable);
             CHECK (inst->getName() == "VRTX", "name is VRTX");
             // the first eight land on a controller's eight knobs in Live's device view
-            const char* firstEight[] = { "Dial", "Mix", "Filter Amount", "Echo Amount", "Wash Amount", "Crush Amount", "Phase Amount", "Gate Amount" };
+            const char* firstEight[] = { "Dial", "FX Filter", "Filter Reso", "FX Echo", "FX Wash", "FX Crush", "FX Phase", "FX Gate" };
             bool order = params.size() >= 8;
             for (int i = 0; i < 8 && order; ++i) order = params[i]->getName (64) == firstEight[i];
             juce::String got; for (int i = 0; i < std::min (8, params.size()); ++i) got << params[i]->getName (64) << (i < 7 ? ", " : "");

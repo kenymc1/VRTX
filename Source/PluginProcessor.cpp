@@ -154,6 +154,10 @@ EngineParams CktAudioProcessor::readParams() const
     for (int k = 0; k < kNumPads; ++k) e.pad[(size_t) k] = v (std::string ("pad_") + padKey (k)) > 0.5f;
     e.stutterRate = i ("stutter_rate"); e.halfRate = i ("half_rate"); e.stopRate = i ("stop_rate"); e.reverseRate = i ("reverse_rate");
     e.padQuant = i ("pad_quant");
+    for (int s = 0; s < kNumSlots; ++s) e.fxDirect[(size_t) s] = v (std::string ("fx_") + slotKey (s)) * 0.01f;
+    e.chop = v ("simple_chop") * 0.01f; e.sweep = v ("simple_sweep") * 0.01f; e.space = v ("simple_space") * 0.01f;
+    e.dirt = v ("simple_dirt") * 0.01f; e.width = v ("simple_width") * 0.01f;
+    applySimple (e);
     return e;
 }
 
@@ -797,7 +801,9 @@ void CktAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
             if (mt.isValid()) { loadMacroTree (mt); tree.removeChild (mt, nullptr); }
             else resetMacros();   // a set saved before 0.3: the standard set, with every macro at 0, so it sounds the same
             if (juce::MessageManager::existsAndIsCurrentThread()) releaseTouches();
+            const bool hadView = tree.hasProperty ("uiView");
             apvts.replaceState (tree);
+            if (! hadView) setSimpleView (false);   // a set saved before 0.4 opens the way it looked: FULL
             // the pads are played live: a saved session never comes back with one held down
             for (const auto& d : paramDefs())
                 if (d.perform) if (auto* param = apvts.getParameter (d.id)) param->setValueNotifyingHost (0.0f);

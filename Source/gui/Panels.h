@@ -46,8 +46,10 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void refresh();
+    void setBig (bool b) { big = b; resized(); repaint(); }
 private:
     void set (bool on);
+    bool big = false;
     CktAudioProcessor& proc;
     const int pad;
     juce::RangedAudioParameter* param;
@@ -64,7 +66,10 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void refresh();
+    /** The SIMPLE page shows the pads big, at the top. */
+    void setBig (bool b);
 private:
+    bool big = false;
     CktAudioProcessor& proc;
     std::array<std::unique_ptr<Pad>, kNumPads> pads;
     ParamToggle latch;
@@ -98,5 +103,37 @@ private:
     int seenSerial = -1;
     int dragMacro = -1, dragRow = -1, hoverMacro = -1, hoverRow = -1;
     float dragStart = 0.0f;
+};
+/** The SIMPLE page: five big knobs that each move several effects, and the master MIX. */
+class SimplePage final : public juce::Component
+{
+public:
+    explicit SimplePage (CktAudioProcessor& p);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    static const Theme& themeFor (int k);
+    static constexpr int knobsW = 772;
+private:
+    CktAudioProcessor& proc;
+    juce::OwnedArray<Knob> knobs;
+    Knob mix;
+    ParamToggle tails;
+};
+
+/** FX: the eight knobs your keyboard's eight knobs land on (the first eight parameters). */
+class FxRow final : public juce::Component
+{
+public:
+    explicit FxRow (CktAudioProcessor& p);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void refresh();
+    static float centreX (int i) { return i < 7 ? 209.0f + 90.0f * (float) i : 844.0f; }
+private:
+    CktAudioProcessor& proc;
+    juce::OwnedArray<Knob> knobs;
+    ChoiceButton gateRate;
+    juce::TextButton learn { "MIDI LEARN" };
+    std::array<float, 8> shown {};
 };
 } // namespace ckt::ui
